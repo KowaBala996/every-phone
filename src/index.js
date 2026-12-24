@@ -102,6 +102,7 @@ async function openMenus(context, page, { width: W, height: H }, result, worstBe
   for (const handle of handles) {
     try {
       const name = await handle.evaluate((el) => (el.innerText || el.getAttribute('aria-label') || 'menu').trim().replace(/\s+/g, ' ').slice(0, 30));
+      await page.evaluate(inspect, { W, H, phase: 'before' });
       await handle.click({ timeout: 1500 });
       await page.waitForTimeout(350);
       const fresh = (await page.evaluate(inspect, { W, H, phase: 'menu' })).filter((f) => !known.has(f.rule + f.detail));

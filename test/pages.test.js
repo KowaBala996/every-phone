@@ -1,4 +1,4 @@
-// Every page in test/pages has exactly one planted problem, except the two clean ones (00 and 15). A page must report its own
+// Every page in test/pages has exactly one planted problem, except the clean ones (00, 15 and 17). A page must report its own
 // problem on the right screens, and nothing else.
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,6 +24,8 @@ const EXPECTED = {
   '13-text-overlap': { 'text-overlap': all },
   '14-text-10': { 'small-text': all },
   '15-menu-locks-page': {},
+  '16-menu-under-bar': { covered: null },
+  '17-menu-over-bar': {},
 };
 
 describe('planted problems', { concurrency: 3 }, () => {

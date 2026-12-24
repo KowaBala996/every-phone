@@ -1,5 +1,6 @@
 // This function is sent to the page and runs there, so it must not use anything outside itself.
-// phase: "page" looks at everything; "menu" looks only at what an open menu can break.
+// phase: "page" looks at everything; "before" notes what is showing just before a menu opens; "menu" looks only at
+// what the open menu brought.
 export async function inspect({ W, H, phase }) {
   const found = [];
   const root = document.documentElement;
@@ -45,6 +46,13 @@ export async function inspect({ W, H, phase }) {
   const go = (y) => window.scrollTo({ top: y, left: 0, behavior: 'instant' });
   const startY = window.scrollY;
 
+  if (phase === 'before') {
+    // Adverts and other late content belong to the page, not to the menu that opens next.
+    window.__everyPhoneSeen ??= new Set();
+    for (const el of document.querySelectorAll(CONTROLS)) if (visible(el)) window.__everyPhoneSeen.add(el);
+    return found;
+  }
+
   // --- Viewport tag ---
   const viewport = document.querySelector('meta[name=viewport]')?.content ?? '';
   if (phase === 'page' && (/user-scalable\s*=\s*(no|0)/i.test(viewport) || /maximum-scale\s*=\s*1(\.0+)?\s*(,|$)/i.test(viewport))) add('zoom-blocked', null, `content="${viewport}"`);
@@ -86,6 +94,23 @@ export async function inspect({ W, H, phase }) {
     }
   }
 
+  // --- Bars that stay on the screen, and which of them lies over a control ---
+  const bars = [...document.querySelectorAll('body *')].filter((el) => {
+    if (!/fixed|sticky/.test(style(el).position) || !visible(el)) return false;
+    const r = el.getBoundingClientRect();
+    return r.width * r.height < W * H * 0.6; // a dialog over the whole page is meant to cover it
+  });
+  // undefined: the middle of the control is off the screen. null: nothing covers it.
+  const barOver = (el) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const mid = r.top + r.height / 2;
+    if (x < 0 || x > W || mid < 0 || mid > H) return undefined;
+    const hit = document.elementFromPoint(x, mid);
+    if (!hit || el.contains(hit) || hit.contains(el)) return null;
+    return bars.find((b) => b.contains(hit) && !b.contains(el)) ?? null;
+  };
+
   // --- Controls below the last point the page can scroll to ---
   if (!locked) go(root.scrollHeight);
   // Some menus follow their button, a moment after the page has moved.
@@ -99,15 +124,37 @@ export async function inspect({ W, H, phase }) {
     add('unreachable', el, `"${label(el)}"`);
   }
   go(startY);
-  if (phase === 'menu') return found;
+
+  if (phase === 'menu') {
+    // --- Menu items that a fixed bar covers wherever the menu and the page are scrolled ---
+    const maxPage = locked ? 0 : Math.max(0, root.scrollHeight - H);
+    for (const el of bars.length ? controls.slice(0, 100) : []) {
+      const box = scrollerY(el);
+      const startBox = box?.scrollTop;
+      let bar = null;
+      let free = false;
+      const centre = startY + el.getBoundingClientRect().top - H / 2;
+      for (const y of new Set([startY, 0, maxPage, Math.min(maxPage, Math.max(0, centre))])) {
+        go(y);
+        const r = el.getBoundingClientRect();
+        const middle = box ? box.scrollTop + r.top - box.getBoundingClientRect().top - box.clientHeight / 2 : 0;
+        for (const inside of box ? [0, middle, box.scrollHeight] : [0]) {
+          box?.scrollTo({ top: inside, behavior: 'instant' });
+          const over = barOver(el);
+          if (over === null || controls.some((other) => over?.contains(other))) free = true; // the menu itself is not such a bar
+          else if (over) bar = over;
+        }
+        if (free) break;
+      }
+      box?.scrollTo({ top: startBox, behavior: 'instant' });
+      if (bar && !free) add('covered', el, `"${label(el)}" is under "${label(bar)}"`);
+    }
+    go(startY);
+    return found;
+  }
 
   // --- Controls that a fixed bar covers wherever the page is scrolled ---
   const maxY = locked ? 0 : Math.max(0, root.scrollHeight - H);
-  const bars = [...document.querySelectorAll('body *')].filter((el) => {
-    if (!/fixed|sticky/.test(style(el).position) || !visible(el)) return false;
-    const r = el.getBoundingClientRect();
-    return r.width * r.height < W * H * 0.6; // a dialog over the whole page is meant to cover it
-  });
   if (bars.length) {
     go(0);
     // Only controls near the top or the bottom of the page can be stuck; the others can be scrolled clear.
@@ -118,12 +165,9 @@ export async function inspect({ W, H, phase }) {
       let bar = null;
       for (const y of new Set([0, maxY, Math.min(maxY, Math.max(0, at.top - H / 2))])) {
         go(y);
-        const r = el.getBoundingClientRect();
-        const x = r.left + r.width / 2;
-        const mid = r.top + r.height / 2;
-        if (x < 0 || x > W || mid < 0 || mid > H) continue;
-        const hit = document.elementFromPoint(x, mid);
-        bar = hit && !el.contains(hit) && !hit.contains(el) ? bars.find((b) => b.contains(hit)) ?? null : null;
+        const over = barOver(el);
+        if (over === undefined) continue;
+        bar = over;
         if (!bar) break;
       }
       if (bar) add('covered', el, `"${label(el)}" is under "${label(bar)}"`);
