@@ -12,7 +12,7 @@ Check the page, fix the source, check again, and show a picture of before and af
 1. **Get an address.** Use the running dev server (for example `http://localhost:3000/orders`), a public address, or an HTML file. If the project has a dev server that is not running, start it.
 2. **Check it and keep the picture:**
    ```bash
-   npx github:KowaBala996/every-phone <address> --json --out <temporary folder>/before.png
+   npx every-phone <address> --json --out <temporary folder>/before.png
    ```
    Keep the pictures out of the project, so they are not committed by accident. Exit code 0 means no errors, 1 means errors were found, 2 means the page could not be checked.
 3. **Read `problems`.** Each one has `rule`, `level`, `detail`, `selector`, `menu` (the menu that was open, if any), `screens` and `fix`. Fix every `error`. Fix a `warning` when it is simple and keeps the design; otherwise tell the user about it.

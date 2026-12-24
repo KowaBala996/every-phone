@@ -3,7 +3,7 @@
 **Check any web page on 15 phone screens with one command.** It finds what is broken, tells you how to fix it, and makes one picture you can share.
 
 ```bash
-npx github:KowaBala996/every-phone https://example.com
+npx every-phone https://example.com
 ```
 
 ![A tea shop page on 15 phone screens. Red boxes mark a table that is too wide and a Pay button hidden behind a cookie bar.](docs/example.png)
@@ -16,7 +16,7 @@ npx github:KowaBala996/every-phone https://example.com
     An open menu can go above the bar instead, with a higher z-index.
 ```
 
-You need Node 20 or later, Git, and Chrome or Edge. Everything runs on your computer: no account, no key, nothing is uploaded.
+You need Node 20 or later and Chrome or Edge. Everything runs on your computer: no account, no key, nothing is uploaded.
 
 ## What it finds
 
@@ -60,10 +60,10 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 The exit code is 0 with no errors, 1 with errors, and 2 when the page could not be checked, so it can stop a build:
 
 ```yaml
-- run: npx github:KowaBala996/every-phone http://localhost:3000 --no-picture
+- run: npx every-phone http://localhost:3000 --no-picture
 ```
 
-It also accepts an HTML file: `npx github:KowaBala996/every-phone page.html`. If Chrome is somewhere unusual, set `CHROME_PATH`.
+It also accepts an HTML file: `npx every-phone page.html`. If Chrome is somewhere unusual, set `CHROME_PATH`.
 
 ## Limits
 
