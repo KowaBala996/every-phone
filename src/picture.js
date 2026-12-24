@@ -1,0 +1,48 @@
+import { RULES } from './rules.js';
+
+const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** Lays every screen out on one sheet and photographs it. */
+export async function drawPicture(browser, { url, results, problems }) {
+  const errors = problems.filter((p) => p.level === 'error').length;
+  const warnings = problems.length - errors;
+  const card = (s) => {
+    const rules = Object.keys(RULES).filter((r) => s.findings.some((f) => f.rule === r)); // most serious first
+    const bad = s.error || rules.some((r) => RULES[r].level === 'error');
+    const state = bad ? 'bad' : rules.length ? 'warn' : 'ok';
+    const lines = s.error ? [s.error] : rules.map((r) => RULES[r].title);
+    return `<figure class="${state}" style="width:${Math.round(Math.max(s.width * 0.42, 190))}px">
+      <div class="shot" style="width:${Math.round(s.width * 0.42)}px;height:${Math.round(s.height * 0.42)}px">${s.shot ? `<img src="data:image/jpeg;base64,${s.shot.toString('base64')}">` : ''}</div>
+      <figcaption><b>${bad ? '✗' : rules.length ? '!' : '✓'} ${esc(s.name)}</b><span>${s.width} × ${s.height}</span>
+      <ul>${lines.slice(0, 3).map((l) => `<li>${esc(l)}</li>`).join('')}${lines.length > 3 ? `<li>and ${lines.length - 3} more</li>` : ''}</ul></figcaption></figure>`;
+  };
+  const good = results.filter((s) => !s.error && !s.findings.some((f) => RULES[f.rule].level === 'error')).length;
+  const upright = results.filter((s) => s.height > s.width);
+  const sideways = results.filter((s) => s.height <= s.width);
+  const html = `<!doctype html><meta charset="utf-8"><style>
+    *{box-sizing:border-box}body{margin:0;width:max-content;min-width:760px;max-width:1500px;padding:44px;background:#f3f4f6;color:#111827;font:15px/1.4 system-ui,sans-serif}
+    header{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;margin-bottom:28px}h1{margin:0;font-size:34px;line-height:1.15;overflow-wrap:anywhere}
+    header p{margin:6px 0 0;font-size:18px;color:#4b5563}.score{flex:none;font-size:44px;font-weight:700;line-height:1;text-align:right}.score small{display:block;margin-top:8px;font-size:16px;font-weight:400;color:#4b5563}
+    section{display:flex;flex-wrap:wrap;gap:28px 24px;align-items:flex-start;margin-bottom:32px}figure{margin:0}
+    .shot{overflow:hidden;border-radius:12px;background:#fff;border:3px solid #16a34a}.shot img{display:block;width:100%;height:100%}
+    .warn .shot{border-color:#d97706}.bad .shot{border-color:#e11d48}figcaption{margin-top:9px;font-size:14px}figcaption b{display:block}.ok b{color:#15803d}.warn b{color:#b45309}.bad b{color:#be123c}
+    figcaption span{color:#4b5563}ul{margin:4px 0 0;padding-left:16px}footer{color:#4b5563;font-size:14px}
+    </style><body><header><div><h1>${esc(title(url))}</h1><p>${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}</p></div>
+    <div class="score">${good} / ${results.length}<small>screens without errors</small></div></header>
+    ${upright.length ? `<section>${upright.map(card).join('')}</section>` : ''}${sideways.length ? `<section>${sideways.map(card).join('')}</section>` : ''}
+    <footer>Checked with every-phone. A box marks the main problem on each screen.</footer>`;
+  const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1.5, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.setContent(html, { waitUntil: 'load' });
+    return await page.locator('body').screenshot({ type: 'png' });
+  } finally {
+    await context.close();
+  }
+}
+
+/** A file on the computer shows only its name, so a shared picture does not give away folders. */
+function title(url) {
+  if (url.startsWith('file:')) return decodeURIComponent(url.split('/').pop());
+  return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+}
