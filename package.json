@@ -30,6 +30,8 @@
     "viewport",
     "screenshot",
     "tap-target",
+    "accessibility",
+    "color-contrast",
     "cli",
     "claude-skill"
   ],

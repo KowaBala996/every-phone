@@ -50,6 +50,7 @@ export async function inspect({ W, H, phase }) {
     // Adverts and other late content belong to the page, not to the menu that opens next.
     window.__everyPhoneSeen ??= new Set();
     for (const el of document.querySelectorAll(CONTROLS)) if (visible(el)) window.__everyPhoneSeen.add(el);
+    for (const { el } of texts()) window.__everyPhoneSeen.add(el);
     return found;
   }
 
@@ -152,6 +153,8 @@ export async function inspect({ W, H, phase }) {
       if (bar && !free) add('covered', el, `"${label(el)}" is under "${label(bar)}"`);
     }
     go(startY);
+    checkNames();
+    checkContrast();
     return found;
   }
 
@@ -232,7 +235,172 @@ export async function inspect({ W, H, phase }) {
   }
 
   checkText();
+  checkNames();
+  checkContrast();
   return found;
+
+  /** Every piece of text that shows, with the element it is in. */
+  function* texts() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n = 0;
+    for (let node = walker.nextNode(); node && n < 1500; node = walker.nextNode()) {
+      const el = node.parentElement;
+      if (!/[\p{L}\p{N}].*[\p{L}\p{N}]/su.test(node.data) || !el || el.closest('script,style,noscript,svg,select,textarea') || !visible(el)) continue;
+      n++;
+      yield { node, el };
+    }
+  }
+
+  // --- Controls without a name: a screen reader can only say "button" ---
+  function checkNames() {
+    const says = (text) => /[^\s\p{Co}\p{Cf}]/u.test(text ?? ''); // the letters of an icon font are not words
+    const FIELD = 'input,select,textarea';
+    const named = (el) => {
+      if (says(el.getAttribute('aria-label')) || says(el.getAttribute('title'))) return true;
+      const others = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).map((id) => document.getElementById(id));
+      if (others.some((other) => other && (says(other.textContent) || says(other.getAttribute('aria-label')) || says(other.getAttribute('alt'))))) return true;
+      if (el.matches('img,area,input[type=image]')) return says(el.getAttribute('alt'));
+      if (el.matches('svg')) return [...el.querySelectorAll('title,text,[aria-label]')].some((n) => says(n.textContent) || says(n.getAttribute('aria-label')));
+      if (el.matches(FIELD)) {
+        if ([...(el.labels ?? [])].some((l) => says(l.textContent) || inside(l))) return true;
+        if (el.matches('input[type=submit],input[type=reset]')) return !el.hasAttribute('value') || says(el.value);
+        return says(el.matches('input[type=button]') ? el.value : el.getAttribute('placeholder'));
+      }
+      return inside(el);
+    };
+    const inside = (el) => {
+      if (el.shadowRoot) return true; // it may say something in there
+      if (['::before', '::after'].some((p) => { const { content } = getComputedStyle(el, p); return content !== 'none' && content !== 'normal' && says(content.replace(/^["']|["']$/g, '')); })) return true;
+      return [...el.childNodes].some((n) => {
+        if (n.nodeType === 3) return says(n.data);
+        if (n.nodeType !== 1 || n.matches(`script,style,${FIELD}`) || n.getAttribute('aria-hidden') === 'true') return false;
+        return style(n).display !== 'none' && style(n).visibility !== 'hidden' && named(n);
+      });
+    };
+    for (const el of controls) {
+      if (el.matches('[role=none],[role=presentation]') || named(el)) continue;
+      const href = el.getAttribute('href');
+      add('no-name', el, el.matches(FIELD) ? `the field "${words(el.name || el.id || el.type)}"` : href !== null ? `the link to "${words(href)}"` : 'a button with only a picture in it');
+    }
+  }
+
+  // --- Text that is hard to read on its background (WCAG 1.4.3) ---
+  // Only plain colours are measured. With a picture, a gradient or a shadow in play it says nothing, because it cannot know.
+  function checkContrast() {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const known = new Map();
+    const colour = (css) => { // [red, green, blue, alpha], or null
+      if (known.has(css)) return known.get(css);
+      const plain = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(css);
+      let value = null;
+      if (plain) value = [+plain[1], +plain[2], +plain[3], +(plain[4] ?? 1)];
+      else if (pen) { // oklch() and the others: let the browser work it out
+        pen.fillStyle = '#010203';
+        pen.fillStyle = css;
+        if (pen.fillStyle !== '#010203') {
+          pen.clearRect(0, 0, 1, 1);
+          pen.fillRect(0, 0, 1, 1);
+          const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+          value = [r, g, b, a / 255];
+        }
+      }
+      known.set(css, value);
+      return value;
+    };
+    const over = (top, under) => under.map((c, i) => top[i] * top[3] + c * (1 - top[3]));
+    const light = (rgb) => { const [r, g, b] = rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    const hex = (rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
+
+    const moving = new Set(document.getAnimations?.().filter((a) => a.playState === 'running' || a.playState === 'paused').map((a) => a.effect?.target));
+    const looks = new Map();
+    const look = (el) => { // what an element paints behind the text, looked up once
+      if (looks.has(el)) return looks.get(el);
+      const s = style(el);
+      const odd = s.filter !== 'none' || s.mixBlendMode !== 'normal' || (s.backdropFilter ?? 'none') !== 'none' || (s.maskImage ?? 'none') !== 'none';
+      const extra = ['::before', '::after'].some((p) => {
+        const q = getComputedStyle(el, p);
+        if (q.content === 'none' || q.content === 'normal' || !/absolute|fixed/.test(q.position) || parseFloat(q.width) < 8 || parseFloat(q.height) < 8) return false;
+        return q.backgroundImage !== 'none' || (colour(q.backgroundColor)?.[3] ?? 1) > 0;
+      });
+      const value = { bg: colour(s.backgroundColor), opacity: +s.opacity, unknown: odd || extra || s.backgroundImage !== 'none' || el instanceof SVGElement || el.matches('img,picture,video,canvas,iframe,object,embed') };
+      looks.set(el, value);
+      return value;
+    };
+    const dim = (el) => { let all = 1; for (let p = el; p; p = p.parentElement) all *= look(p).opacity; return all; };
+
+    /** The colours of the text and of what is behind it at one point, or null when that is not certain. */
+    const at = (el, ink, x, y) => {
+      const stack = document.elementsFromPoint(x, y);
+      const mine = stack.indexOf(el);
+      if (mine < 0) return null;
+      if (stack.slice(0, mine).some((n) => !el.contains(n) && (look(n).unknown || !look(n).bg || look(n).bg[3] > 0))) return null; // something lies over the text
+      const groups = [];
+      for (let p = el; p; p = p.parentElement) if (look(p).opacity < 1) groups.push(p);
+      const layers = [];
+      const below = stack.slice(mine);
+      for (const n of [...below, ...[document.body, root].filter((n) => !below.includes(n))]) { // the page's own background fills the screen
+        const { bg, unknown } = look(n);
+        if (unknown || !bg) return null;
+        if (!bg[3]) continue;
+        if (groups.some((g) => g.contains(n))) return null; // the text and its background are see-through together
+        const layer = [bg[0], bg[1], bg[2], bg[3] * dim(n)];
+        layers.push(layer);
+        if (layer[3] > 0.995) break;
+      }
+      if (!(layers.at(-1)?.[3] > 0.995)) {
+        const scheme = style(root).colorScheme;
+        if (/dark/.test(scheme) && (!/light/.test(scheme) || matchMedia('(prefers-color-scheme: dark)').matches)) return null;
+        layers.push([255, 255, 255, 1]);
+      }
+      const back = layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255]);
+      return { back, text: over([ink[0], ink[1], ink[2], ink[3] * dim(el)], back) };
+    };
+
+    // elementsFromPoint leaves out what cannot be tapped, such as a picture laid over a card.
+    const sheets = [...document.adoptedStyleSheets]; // a copy: the list itself changes along
+    const all = new CSSStyleSheet();
+    all.replaceSync('*{pointer-events:auto!important}');
+    document.adoptedStyleSheets = [...sheets, all];
+    try {
+      const done = new Set();
+      for (const { node, el } of [...texts()]) {
+        if (phase === 'menu' && window.__everyPhoneSeen?.has(el)) continue;
+        window.__everyPhoneSeen?.add(el);
+        const s = style(el);
+        const ink = colour(s.webkitTextFillColor || s.color);
+        if (!ink || ink[3] < 0.1 || s.textShadow !== 'none' || parseFloat(s.webkitTextStrokeWidth) > 0 || /icon|symbol|awesome/i.test(s.fontFamily)) continue;
+        if (up(el, (p) => moving.has(p) || p.matches(':disabled,[aria-disabled=true]') || /(^|[\s_-])disabled(\s|$)/i.test(p.getAttribute('class') ?? '') || p.style?.opacity || look(p).unknown && style(p).backgroundImage === 'none')) continue;
+        if (el.closest('label')?.control?.disabled) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const box = () => [...range.getClientRects()].find((r) => r.width > 4 && r.height > 4);
+        const measure = () => {
+          const r = box();
+          const spots = r ? [r.left + 2, r.left + r.width / 2, r.right - 2].filter((x) => x > 0 && x < W).map((x) => at(el, ink, x, r.top + r.height / 2)) : [];
+          return spots.length && !spots.includes(null) ? spots : null;
+        };
+        const first = box();
+        if (!first) continue;
+        let spots = first.top >= 0 && first.bottom <= H ? measure() : null;
+        // A bar that stays on the screen may lie over it here, but not a little higher or lower.
+        for (const part of phase === 'menu' ? [] : [0.5, 0.3]) {
+          if (spots) break;
+          go(window.scrollY + (box()?.top ?? 0) - H * part);
+          spots = measure();
+        }
+        if (!spots) continue;
+        const best = spots.map((spot) => ({ ...spot, ratio: ratio(spot.text, spot.back) })).sort((a, b) => b.ratio - a.ratio)[0];
+        const size = parseFloat(s.fontSize);
+        const need = size >= 24 || (size >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5;
+        if (best.ratio >= need || best.ratio < 1.25) continue; // this faint, it is hidden on purpose or a decoration
+        const same = `${path(el)}|${hex(best.text)}|${hex(best.back)}`;
+        if (done.has(same)) continue;
+        done.add(same);
+        add('low-contrast', el, `"${words(node.data)}" is ${Math.floor(best.ratio * 10) / 10}:1 and needs ${need}:1 (${hex(best.text)} on ${hex(best.back)})`);
+      }
+    } finally { document.adoptedStyleSheets = sheets; if (phase !== 'menu') go(startY); }
+  }
 
   // --- Text: too small, or printed over other text ---
   function checkText() {

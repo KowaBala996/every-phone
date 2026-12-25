@@ -66,6 +66,16 @@ test('menu problems count only when menus were opened both times', () => {
   assert.equal(compareRuns(before, check([screen(320)], { menus: false })).fixed.length, 0);
 });
 
+test('what an older version did not look for is not new', () => {
+  const now = check([screen(320, [finding('low-contrast'), finding('input-zoom')])]);
+  const { rules: looked, ...old } = JSON.parse(pack(check([screen(320)])));
+  assert.ok(looked.includes('low-contrast'));
+  const result = compareRuns(unpack(JSON.stringify(old)), now);
+  assert.deepEqual([rules(result.added), result.unseen, result.good], [['input-zoom'], ['low-contrast', 'no-name'], { before: 1, after: 0 }]);
+  const same = compareRuns(unpack(pack(check([screen(320)]))), now);
+  assert.deepEqual([rules(same.added).sort(), same.unseen], [['input-zoom', 'low-contrast'], []]);
+});
+
 test('the same problem is not called fixed and new', () => {
   const p = (rule, detail, selector, screens = ['320x800']) => ({ rule, detail, selector, screens });
   // A new box around the button.

@@ -31,7 +31,7 @@ describe('in WebKit', { skip: browser ? false : missing, concurrency: 2 }, () =>
     assert.deepEqual([inWebkit.engine, rulesOf(inWebkit.problems)], ['webkit', ['sideways-scroll']]);
     assert.deepEqual([inChrome.engine, inChrome.problems], ['chrome', []]);
   });
-  for (const [name, rules] of Object.entries({ '00-clean': [], '04-input-14': ['input-zoom'], '09-menu-tall': ['unreachable'], '12-cover': ['covered'], '15-menu-locks-page': [] })) {
+  for (const [name, rules] of Object.entries({ '00-clean': [], '04-input-14': ['input-zoom'], '09-menu-tall': ['unreachable'], '12-cover': ['covered'], '15-menu-locks-page': [], '21-low-contrast': ['low-contrast'], '22-no-name': ['no-name'], '23-readable': [], '24-menu-faint': ['low-contrast', 'no-name'] })) {
     test(name, async () => {
       const result = await check(page(name), { screens, browser, picture: name === '00-clean' });
       assert.deepEqual(result.screens.filter((s) => s.error), []);

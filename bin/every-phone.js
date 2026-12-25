@@ -95,8 +95,8 @@ async function once(url, screens, { browser, before } = {}) {
   if (options.report) { data.report = path.resolve(options.report); writeFileSync(data.report, report); }
   if (options.save) { data.saved = path.resolve(options.save); writeFileSync(data.saved, pack(run)); }
   if (data.comparison) {
-    const { fixed, added, left, good, pairs, widths } = data.comparison;
-    data.comparison = { fixed, new: added, left, screens: { compared: pairs.length, goodBefore: good.before, goodAfter: good.after }, ...(widths && { widths: { fixed: widths.fixed, new: widths.added } }) };
+    const { fixed, added, left, good, pairs, widths, unseen } = data.comparison;
+    data.comparison = { fixed, new: added, left, screens: { compared: pairs.length, goodBefore: good.before, goodAfter: good.after }, ...(unseen.length && { notCompared: unseen }), ...(widths && { widths: { fixed: widths.fixed, new: widths.added } }) };
   }
   // "problems" already names the screens, so the findings of each screen are left out of the JSON.
   data.screens = data.screens.map(({ findings, ...screen }) => ({ ...screen, findings: findings.length }));
@@ -152,7 +152,7 @@ function print(data, failed, total) {
   if (report) console.log(`Report: ${report}`);
 }
 
-function printComparison({ fixed, new: added, left, screens, widths }) {
+function printComparison({ fixed, new: added, left, screens, widths, notCompared }) {
   const say = (mark, name, list) => {
     if (!list.length) return;
     console.log(`  ${mark} ${list.length} ${name}`);
@@ -165,6 +165,7 @@ function printComparison({ fixed, new: added, left, screens, widths }) {
   say(added.some((p) => p.level === 'error') ? '✗' : '!', 'new', added);
   say('·', 'still there', left);
   if (!fixed.length && !added.length && !left.length) console.log('  No problems before, and none now');
+  if (notCompared) console.log(`  Not compared, because the saved check is from an older version: ${notCompared.join(', ')}`);
   if (widths?.fixed.length) console.log(`  ✓ widths fixed: ${px(widths.fixed)}`);
   if (widths?.new.length) console.log(`  ✗ new widths that break: ${px(widths.new)}`);
   console.log(`  Screens without errors: ${screens.goodBefore} before, ${screens.goodAfter} now, of ${screens.compared} compared\n`);
