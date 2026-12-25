@@ -7,7 +7,7 @@ import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
 import { RULES } from './rules.js';
 import { openPhone, photograph } from './phone.js';
-import { SCREENS, TABLETS } from './screens.js';
+import { DEVICES, SCREENS, TABLETS } from './screens.js';
 import { pack, unpack } from './saved.js';
 import { title } from './text.js';
 import { findWidths, WIDTHS } from './widths.js';
@@ -127,4 +127,4 @@ async function openMenus(context, page, { width: W, height: H }, result, worstBe
 
 const sortFindings = (list) => [...list].sort((a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule));
 
-export { pack, unpack, RULES, SCREENS, TABLETS, WIDTHS };
+export { DEVICES, pack, unpack, RULES, SCREENS, TABLETS, WIDTHS };

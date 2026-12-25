@@ -1,7 +1,7 @@
 import { RULES } from './rules.js';
+import { sizeOf } from './screens.js';
 
 const RANK = Object.keys(RULES);
-export const sizeOf = (screen) => `${screen.width}x${screen.height}`;
 export const sameNumbers = (detail) => detail.replace(/[\d.]+/g, '#');
 export const byRank = (a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule);
 

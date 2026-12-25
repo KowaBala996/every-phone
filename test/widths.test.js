@@ -28,7 +28,8 @@ describe('widths', { concurrency: 2 }, () => {
   test('tablets: a clean page is clean', async () => {
     const { problems, screens } = await check(page('00-clean'), { screens: TABLETS });
     assert.deepEqual(problems, []);
-    assert.equal(screens.length, 6);
+    assert.equal(screens.length, TABLETS.length);
+    assert.ok(screens.every((s) => !s.error));
   });
 });
 

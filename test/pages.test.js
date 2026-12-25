@@ -19,7 +19,7 @@ const EXPECTED = {
   '08-notch': { 'home-bar': all },
   '09-menu-tall': { unreachable: null },
   '10-menu-wide': { 'sideways-scroll': upTo(470) },
-  '11-foldable': { 'sideways-scroll': ['669x890', '667x375'] },
+  '11-foldable': { 'sideways-scroll': ['669x951', '667x375'] },
   '12-cover': { covered: all },
   '13-text-overlap': { 'text-overlap': all },
   '14-text-10': { 'small-text': all },

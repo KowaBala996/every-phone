@@ -36,16 +36,22 @@ export async function drawPicture(browser, { url, results, problems, breaks }) {
   return drawSheet(browser, html);
 }
 
-/** Photographs a page of our own, as wide and as tall as it is. */
-export async function drawSheet(browser, html) {
-  const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.5, javaScriptEnabled: false });
+// Chrome cannot take a picture taller than this many pixels: the rest comes out empty or repeated.
+const TALLEST = 16000;
+
+/** Photographs a page of our own, as wide and as tall as it is. A very tall one is drawn less sharp, so that all of it fits. */
+export async function drawSheet(browser, html, sharp = 1.5) {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: sharp, javaScriptEnabled: false });
+  let height;
   try {
     const page = await context.newPage();
     await page.setContent(html, { waitUntil: 'load' });
-    return await photograph(page.locator('body'), { type: 'png' });
+    ({ height } = await page.locator('body').boundingBox());
+    if (height * sharp <= TALLEST) return await photograph(page.locator('body'), { type: 'png' });
   } finally {
     await context.close();
   }
+  return drawSheet(browser, html, Math.floor((TALLEST / height) * 100) / 100);
 }
 
 /** One bar for each problem: green is the whole range of widths, red is where the page breaks. */
