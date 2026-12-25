@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, test } from 'node:test';
 import { check, SCREENS } from '../src/index.js';
+import { tap } from '../src/phone.js';
 
 const all = SCREENS.map((s) => `${s.width}x${s.height}`);
 const upTo = (width) => all.filter((s) => parseInt(s, 10) <= width);
@@ -19,7 +20,7 @@ const EXPECTED = {
   '08-notch': { 'home-bar': all },
   '09-menu-tall': { unreachable: null },
   '10-menu-wide': { 'sideways-scroll': upTo(470) },
-  '11-foldable': { 'sideways-scroll': ['669x890', '667x375'] },
+  '11-foldable': { 'sideways-scroll': ['669x951', '667x375'] },
   '12-cover': { covered: all },
   '13-text-overlap': { 'text-overlap': all },
   '14-text-10': { 'small-text': all },
@@ -41,4 +42,15 @@ describe('planted problems', { concurrency: 3 }, () => {
       }
     });
   }
+});
+
+test('a slow menu button gets more time, and a covered one does not', async () => {
+  const button = (free) => {
+    const taps = [];
+    return { taps, click: async ({ trial }) => { if (trial) throw new Error('Timeout 1500ms exceeded'); taps.push('tap'); }, evaluate: async () => free };
+  };
+  const [slow, covered] = [button(true), button(false)];
+  await tap(slow);
+  await assert.rejects(tap(covered), /Timeout/);
+  assert.deepEqual([slow.taps, covered.taps], [['tap'], []]);
 });

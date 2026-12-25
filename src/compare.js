@@ -1,4 +1,5 @@
-import { byRank, group, sameNumbers, sizeOf, stateOf } from './group.js';
+import { byRank, group, sameNumbers, stateOf } from './group.js';
+import { sizeOf } from './screens.js';
 
 // What makes a page too wide changes once the widest thing is fixed, but for the reader it is still one problem.
 const exact = (p) => (p.rule === 'sideways-scroll' ? `${p.rule}|${p.menu ?? ''}` : `${p.rule}|${p.menu ?? ''}|${sameNumbers(p.detail)}|${p.selector}`);

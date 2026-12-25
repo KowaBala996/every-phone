@@ -27,6 +27,22 @@ export async function photograph(target, options, tries = 3) {
   }
 }
 
+/** Taps a menu button. One that is covered or never stands still is given up quickly, but one that is only slow gets the time it needs. */
+export async function tap(handle, quick = 1500) {
+  try { await handle.click({ trial: true, timeout: quick }); } catch (error) {
+    const free = await handle.evaluate(async (el) => {
+      const from = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(from.left + from.width / 2, from.top + from.height / 2);
+      if (!hit || !el.contains(hit) || el.disabled) return false;
+      await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50))); });
+      const to = el.getBoundingClientRect();
+      return from.left === to.left && from.top === to.top && from.width === to.width;
+    });
+    if (!free) throw error;
+  }
+  await handle.click({ timeout: 15000 });
+}
+
 /** Waits for late content, but never for long: some pages load things for ever. */
 async function settle(page) {
   await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});

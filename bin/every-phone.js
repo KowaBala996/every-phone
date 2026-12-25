@@ -7,7 +7,7 @@ import { openBrowser } from '../src/browser.js';
 import { compare } from '../src/compare.js';
 import { spread } from '../src/comparison.js';
 import { check, pack, RULES, unpack, WIDTHS } from '../src/index.js';
-import { parseScreens, SCREENS, TABLETS } from '../src/screens.js';
+import { chooseScreens, DEVICES, GROUPS, SCREENS, screensOf, TABLETS } from '../src/screens.js';
 import { watchFolder } from '../src/watch.js';
 
 const HELP = `every-phone: check a web page on ${SCREENS.length} phone screens
@@ -19,6 +19,9 @@ const HELP = `every-phone: check a web page on ${SCREENS.length} phone screens
   --report <file>    also save an HTML report, for example report.html
   --screens <list>   only these sizes, for example 320x568,667x375
   --tablets          also check ${TABLETS.length} tablet screens
+  --apple, --samsung, --google, --android, --foldables
+                     only these phones, upright and sideways; --android is every Android phone (${screensOf('android').length} screens)
+  --all-devices      all ${DEVICES.length} sizes, upright and sideways (${DEVICES.length * 2} screens): slow, for a last check
   --widths           also find every width from ${WIDTHS.from} to ${WIDTHS.to} px at which the page breaks
   --no-menus         do not open menus
   --save <file>      also save this check, to compare with later, for example before.json
@@ -36,7 +39,7 @@ let args;
 try {
   args = parseArgs({ allowPositionals: true, options: {
     out: { type: 'string', default: 'every-phone.png' }, 'no-picture': { type: 'boolean' }, screens: { type: 'string' },
-    'no-menus': { type: 'boolean' }, tablets: { type: 'boolean' }, widths: { type: 'boolean' }, json: { type: 'boolean' }, report: { type: 'string' }, save: { type: 'string' }, before: { type: 'string' }, watch: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
+    'no-menus': { type: 'boolean' }, ...Object.fromEntries(Object.keys(GROUPS).map((group) => [group, { type: 'boolean' }])), widths: { type: 'boolean' }, json: { type: 'boolean' }, report: { type: 'string' }, save: { type: 'string' }, before: { type: 'string' }, watch: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
 } catch (error) { fail(`${error.message}\n\n${HELP}`); }
 const { values: options, positionals } = args;
 if (options.version) { console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version); process.exit(0); }
@@ -55,7 +58,7 @@ const files = [!options['no-picture'] && options.out, options.report].filter(Boo
 
 try {
   const url = toUrl(positionals[0]);
-  const screens = [...(options.screens ? parseScreens(options.screens) : SCREENS), ...(options.tablets ? TABLETS : [])];
+  const screens = chooseScreens(options);
   const before = options.before && await readBefore(options.before, screens);
   if (!options.json) console.log(`Checking ${url} on ${count(screens.length, 'screen')}${options.widths ? ` and every width from ${WIDTHS.from} to ${WIDTHS.to} px` : ''}…\n`);
   if (options.watch) await keepChecking(url, screens);

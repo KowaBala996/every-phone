@@ -7,7 +7,9 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compare, compareRuns, compareWidths } from '../src/compare.js';
+import { openBrowser } from '../src/browser.js';
 import { pack, unpack } from '../src/index.js';
+import { drawSheet } from '../src/picture.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = mkdtempSync(path.join(tmpdir(), 'every-phone-before-'));
@@ -85,6 +87,16 @@ test('widths: only the pixels that changed', () => {
   const b = (from, to, rule = 'sideways-scroll') => ({ rule, from, to });
   assert.deepEqual(compareWidths([b(320, 400), b(700, 710)], [b(390, 405)]), { fixed: [b(320, 389), b(700, 710)], added: [b(401, 405)] });
   assert.deepEqual(compareWidths([b(320, 400)], [b(320, 400)]), { fixed: [], added: [] });
+});
+
+test('a picture that would be too tall for Chrome is drawn smaller, and is complete', async () => {
+  const browser = await openBrowser();
+  try {
+    const height = async (h) => (await drawSheet(browser, `<!doctype html><body style="margin:0;width:400px;height:${h}px">`)).readUInt32BE(20);
+    assert.equal(await height(1000), 1500);
+    const tall = await height(20000);
+    assert.ok(tall > 15000 && tall <= 16000, String(tall));
+  } finally { await browser.close(); }
 });
 
 test('a saved check comes back the same, and a harmful file is refused', () => {

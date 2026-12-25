@@ -39,7 +39,31 @@ You need Node 20 or later and Chrome or Edge. Everything runs on your computer: 
 
 ## The screens
 
-Ten upright, from 320 px (the first iPhone SE) to an open foldable, and five sideways, where menus usually break. See [src/screens.js](src/screens.js).
+Without options: ten upright, from 320 px (the first iPhone SE) to an open foldable, and five sideways, where menus usually break. That takes a few seconds and is enough for daily work.
+
+For a closer look, check a group instead. Each one is checked upright and sideways:
+
+| Option | Sizes | Screens | For example |
+|---|---|---|---|
+| `--apple` | 13 | 26 | iPhone SE to iPhone 18 Pro Max, iPhone Air, iPhone Duo |
+| `--samsung` | 6 | 12 | Galaxy S24, S25 Ultra, A12, Z Fold5 closed and open |
+| `--google` | 7 | 14 | Pixel 6 to Pixel 10, Pixel Fold closed and open |
+| `--android` | 18 | 36 | All of Samsung and Google, and Xiaomi, Redmi, POCO, OPPO, realme, Motorola |
+| `--foldables` | 6 | 12 | iPhone Duo, Galaxy Z Fold5, Pixel Fold, each closed and open |
+| `--tablets` | 10 | 20 | iPad, iPad mini, Air and Pro, Pixel Tablet, Galaxy Tab S4 (added to the 15) |
+| `--all-devices` | 41 | 82 | Everything above |
+
+```bash
+npx every-phone https://example.com --apple
+npx every-phone https://example.com --samsung --foldables
+npx every-phone https://example.com --all-devices
+```
+
+**One size, many phones.** A page does not know the name of a phone, only its size. So phones with the same size share one screen, and the 41 sizes stand for more than 80 models. They are listed in [src/screens.js](src/screens.js).
+
+**Where the sizes come from.** Each size is in CSS pixels, not the physical pixels in an advert, and says its source: Apple, Google, or measurements of real traffic by DeviceAtlas. Models whose sources disagree are left out, such as the Galaxy Z Flip, the Z Fold6 and later, the Galaxy Tab S9 and later, and OnePlus. You can check any size yourself with `--screens 360x880`.
+
+**What it is not.** It is Chrome at the size of that phone, not the phone. The browser's own bars, which take part of the screen, are not taken off, and a visitor can change the size with larger text or display zoom.
 
 ## Between the screens
 
@@ -104,7 +128,9 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 | `--before <file or address>` | Say what is fixed and what is new since then, and show both in the picture |
 | `--watch` | Check again each time a file in this folder changes |
 | `--screens 320x568,667x375` | Check only these sizes |
-| `--tablets` | Also check six tablet screens |
+| `--tablets` | Also check 20 tablet screens |
+| `--apple`, `--samsung`, `--google`, `--android`, `--foldables` | Check only these phones, upright and sideways |
+| `--all-devices` | Check all 41 sizes, upright and sideways |
 | `--widths` | Also find every width from 320 to 1280 px at which the page breaks |
 | `--no-menus` | Do not open menus |
 | `--json` | Print the result as JSON |
