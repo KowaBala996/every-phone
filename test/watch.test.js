@@ -17,6 +17,7 @@ test('--watch reports a fix, then a new problem, and ignores its own files', asy
   const file = path.join(dir, 'page.html');
   writeFileSync(file, read('04-input-14'));
   const child = spawn(process.execPath, [path.join(root, 'bin/every-phone.js'), file, '--watch', '--screens', '390x844', '--out', path.join(dir, 'p.png'), '--report', path.join(dir, 'r.html')]);
+  let stopped = false;
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
@@ -34,10 +35,14 @@ test('--watch reports a fix, then a new problem, and ignores its own files', asy
     await until(3);
     assert.match(out, /✗ new {4}The page scrolls sideways/);
   } finally {
+    const ended = () => child.exitCode !== null || child.signalCode !== null;
     child.kill();
-    await new Promise((r) => { child.once('exit', r); if (child.exitCode !== null || child.signalCode) r(); });
+    for (let i = 0; i < 150 && !ended(); i++) await new Promise((r) => { setTimeout(r, 100); });
+    stopped = ended();
+    child.kill('SIGKILL');
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
+  assert.ok(stopped, '--watch kept running after it was told to stop');
 });
 
 test('the same problem with another number is not new', () => {

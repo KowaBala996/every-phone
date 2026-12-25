@@ -93,7 +93,8 @@ async function keepChecking(url, screens) {
     } catch (error) { console.log(`\n${error.message}`); }
     console.log(`\nWatching ${folder}. Press Ctrl+C to stop.`);
   }, { ignore: files });
-  process.once('SIGINT', async () => { stop(); await browser.close().catch(() => {}); process.exit(0); });
+  // Playwright answers SIGTERM and SIGHUP by closing Chrome only, so without this a closed terminal would leave the command running.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, async () => { stop(); await browser.close().catch(() => {}); process.exit(0); });
 }
 
 function print(data, failed, total) {
