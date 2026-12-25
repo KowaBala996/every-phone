@@ -1,8 +1,7 @@
 import { photograph } from './phone.js';
 import { RULES } from './rules.js';
+import { esc, title } from './text.js';
 import { WIDTHS } from './widths.js';
-
-const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** Lays every screen out on one sheet and photographs it. */
 export async function drawPicture(browser, { url, results, problems, breaks }) {
@@ -50,10 +49,4 @@ function widthsPart(breaks) {
   const px = (b) => (b.from === b.to ? `${b.from} px` : `${b.from} to ${b.to} px`);
   const rows = breaks.slice(0, 8).map((b) => `<div><b>${px(b)}</b> ${esc(RULES[b.rule].title)}<i><u style="left:${at(b.from)}%;width:${(at(b.to) - at(b.from)).toFixed(2)}%"></u></i></div>`).join('');
   return `<div class="widths"><h2>${breaks.length ? 'Widths at which the page breaks' : 'Nothing breaks at any width'}</h2>${rows || '<div><i></i></div>'}${breaks.length > 8 ? `<div>and ${breaks.length - 8} more</div>` : ''}<p><span>${WIDTHS.from} px</span><span>${WIDTHS.to} px</span></p></div>`;
-}
-
-/** A file on the computer shows only its name, so a shared picture does not give away folders. */
-function title(url) {
-  if (url.startsWith('file:')) return decodeURIComponent(url.split('/').pop());
-  return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
