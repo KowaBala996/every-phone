@@ -1,15 +1,44 @@
 {
   "name": "every-phone",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Check any web page on 15 phone screens with one command. Finds buttons that are covered, cut off or out of reach, and makes one picture of the result.",
   "type": "module",
-  "bin": { "every-phone": "bin/every-phone.js" },
+  "bin": {
+    "every-phone": "bin/every-phone.js"
+  },
   "exports": "./src/index.js",
-  "files": ["bin", "src", "skills", "README.md", "LICENSE"],
-  "engines": { "node": ">=20" },
-  "scripts": { "test": "node --test --test-timeout=120000 test/*.test.js" },
-  "keywords": ["mobile", "responsive", "responsive-testing", "mobile-friendly", "phone", "foldable", "viewport", "screenshot", "tap-target", "cli", "claude-skill"],
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test --test-timeout=120000 test/*.test.js"
+  },
+  "keywords": [
+    "mobile",
+    "responsive",
+    "responsive-testing",
+    "mobile-friendly",
+    "phone",
+    "foldable",
+    "viewport",
+    "screenshot",
+    "tap-target",
+    "cli",
+    "claude-skill"
+  ],
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/KowaBala996/every-phone.git" },
-  "dependencies": { "playwright-core": "^1.60.0" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KowaBala996/every-phone.git"
+  },
+  "dependencies": {
+    "playwright-core": "^1.60.0"
+  }
 }
