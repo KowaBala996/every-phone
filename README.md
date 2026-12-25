@@ -41,6 +41,25 @@ You need Node 20 or later and Chrome or Edge. Everything runs on your computer: 
 
 Ten upright, from 320 px (the first iPhone SE) to an open foldable, and five sideways, where menus usually break. See [src/screens.js](src/screens.js).
 
+## Between the screens
+
+A page can be fine on every phone and still break at a width in between, for example in a half-open window. `--widths` tries them all and names the exact range:
+
+```bash
+npx every-phone https://example.com --widths
+```
+
+```text
+↔ Widths at which the page breaks
+    640 to 767 px  The page scrolls sideways  body > main > div.g
+```
+
+It looks for sideways scrolling, controls that are cut off, and text over text. A problem less than 24 px wide can be missed when it does not start at one of the page's own media queries.
+
+## Is this not what Playwright does?
+
+Playwright checks what you tell it to check. every-phone finds phone layout problems you did not know about, with no test to write. It uses Playwright inside to drive Chrome.
+
 ## Let Claude fix it
 
 The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fix the code, and check again. Copy the `skills/every-phone` folder into `~/.claude/skills/`, then ask:
@@ -54,6 +73,8 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 | `--out <file>` | Where to save the picture (default `every-phone.png`) |
 | `--no-picture` | Do not save a picture |
 | `--screens 320x568,667x375` | Check only these sizes |
+| `--tablets` | Also check six tablet screens |
+| `--widths` | Also find every width from 320 to 1280 px at which the page breaks |
 | `--no-menus` | Do not open menus |
 | `--json` | Print the result as JSON |
 
