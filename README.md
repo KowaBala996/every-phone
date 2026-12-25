@@ -124,6 +124,49 @@ Only screens that loaded both times are compared, so a page that did not load ne
 
 Playwright checks what you tell it to check. every-phone finds phone layout problems you did not know about, with no test to write. It uses Playwright inside to drive Chrome.
 
+## In every pull request
+
+every-phone is also a GitHub Action. Add it to a workflow, after the step that starts your site:
+
+```yaml
+- uses: KowaBala996/every-phone@v0
+  with:
+    url: http://localhost:3000
+```
+
+It waits until the page answers, checks it, and shows the result in the summary of the run, with a link to the picture and to the HTML report. The step fails when there are errors. A complete workflow:
+
+```yaml
+name: Phones
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write # only for the comment
+jobs:
+  phones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci && npm run build
+      - run: npm start &
+      - uses: KowaBala996/every-phone@v0
+        with:
+          url: http://localhost:3000
+          comment: true
+```
+
+| Input | |
+|---|---|
+| `url` | The page to check: an address, or an HTML file in the repository |
+| `comment` | `true` writes the result as one comment in the pull request, and updates it after each push. A pull request from a fork has no right to do that; there the summary has the same text |
+| `options` | Other options of the command, for example `--tablets --before https://example.com` |
+| `wait` | How many seconds to wait until the address answers (default 60) |
+| `name` | A name for the picture and the comment, when you check two pages with the same path |
+
+The outputs are `errors`, `warnings`, `picture-url` and `report-url`. To see the result without stopping the build, add `continue-on-error: true` to the step.
+
+The page's text is in the picture, the report and the comment. In a public repository everyone can read them, so do not check a private page there.
+
 ## Let Claude fix it
 
 The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fix the code, and check again. Copy the `skills/every-phone` folder into `~/.claude/skills/`, then ask:
@@ -156,7 +199,7 @@ The exit code is 0 with no errors, 1 with errors, and 2 when the page could not 
 - run: npx every-phone http://localhost:3000 --no-picture
 ```
 
-It also accepts an HTML file: `npx every-phone page.html`. If Chrome is somewhere unusual, set `CHROME_PATH`.
+See also [In every pull request](#in-every-pull-request). It also accepts an HTML file: `npx every-phone page.html`. If Chrome is somewhere unusual, set `CHROME_PATH`.
 
 ## Limits
 
