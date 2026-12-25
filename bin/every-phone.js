@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+import { toUrl } from '../src/address.js';
 import { installWebkit, openBrowser } from '../src/browser.js';
 import { compare } from '../src/compare.js';
 import { spread } from '../src/comparison.js';
@@ -49,12 +49,6 @@ if (options.help) { console.log(HELP); process.exit(0); }
 if (options['install-webkit'] && !positionals.length) process.exit(installWebkit());
 if (positionals.length !== 1) fail(HELP);
 const engine = options.webkit ? 'webkit' : 'chrome';
-
-function toUrl(text) {
-  if (/^(https?|file):\/\//i.test(text)) return text;
-  if (existsSync(text)) return pathToFileURL(path.resolve(text)).href;
-  return `${/^(localhost|127\.|\[::1\]|\d+\.\d+\.\d+\.\d+)/.test(text) ? 'http' : 'https'}://${text}`;
-}
 
 if (options.watch && options.json) fail('--watch and --json do not go together.');
 if (options.watch && (options.save || options.before)) fail('--watch does not go together with --save or --before. It already says what is fixed and what is new.');

@@ -56,3 +56,42 @@ jobs:
           path: ${{ runner.temp }}/new-user/result.png
           if-no-files-found: ignore
           retention-days: 7
+
+  # The GitHub Action, used the way another project uses it.
+  action:
+    name: Action on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: A page without problems
+        id: good
+        uses: ./
+        with:
+          url: test/pages/00-clean.html
+          name: page-${{ matrix.os }}
+      - name: Start a server a little later
+        shell: bash
+        run: |
+          (sleep 8; exec node -e "require('http').createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(require('fs').readFileSync('test/pages/01-wide-box.html')); }).listen(8123, '127.0.0.1')") > /dev/null 2>&1 &
+      - name: A page with an error, on a server that starts late
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          url: http://127.0.0.1:8123/01-wide-box.html
+          name: page-${{ matrix.os }} # the same on purpose: the second picture takes the place of the first
+          options: --before test/pages/00-clean.html
+      - name: Both gave the right answer
+        shell: bash
+        env:
+          GOT: ${{ steps.good.outcome }} ${{ steps.good.outputs.errors }} ${{ steps.bad.outcome }} ${{ steps.bad.outputs.errors }}
+          LINKS: ${{ steps.good.outputs.picture-url }} ${{ steps.good.outputs.report-url }} ${{ steps.bad.outputs.picture-url }}
+        run: |
+          echo "$GOT"; echo "$LINKS"
+          test "$GOT" = "success 0 failure 1"
+          test "$(echo "$LINKS" | wc -w)" -eq 3
