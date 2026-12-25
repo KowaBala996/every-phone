@@ -1,0 +1,42 @@
+import { RULES } from './rules.js';
+import { esc, title } from './text.js';
+
+/** One HTML file with everything in it: no script, nothing loaded from elsewhere, readable on a phone. */
+export function drawReport({ url, results, problems, breaks }) {
+  const errors = problems.filter((p) => p.level === 'error').length;
+  const warnings = problems.length - errors;
+  const good = results.filter((s) => !s.error && !s.findings.some((f) => RULES[f.rule].level === 'error')).length;
+  const blocks = [...new Set(problems.map((p) => p.rule))].map((rule) => {
+    const list = problems.filter((p) => p.rule === rule);
+    const item = (p) => `<li><p>${esc(p.detail || 'The page')}${p.menu ? `, when "${esc(p.menu)}" is open` : ''}</p>${p.selector ? `<code>${esc(p.selector)}</code>` : ''}<small>${p.screens.length === results.length ? 'On every screen' : esc(p.screens.map((s) => s.replace('x', '\u00a0×\u00a0')).join(', '))}</small></li>`;
+    return `<section class="${list[0].level}"><h3>${esc(list[0].title)}</h3><p class="fix"><b>Fix:</b> ${esc(list[0].fix)}</p><ul>${list.slice(0, 5).map(item).join('')}</ul>${list.length > 5 ? `<details><summary>${list.length - 5} more</summary><ul>${list.slice(5).map(item).join('')}</ul></details>` : ''}</section>`;
+  }).join('');
+  const screen = (s) => {
+    const rules = Object.keys(RULES).filter((r) => s.findings.some((f) => f.rule === r));
+    const bad = s.error || rules.some((r) => RULES[r].level === 'error');
+    const state = bad ? 'error' : rules.length ? 'warning' : 'ok';
+    return `<figure class="${state}">${s.shot ? `<img src="data:image/jpeg;base64,${s.shot.toString('base64')}" width="${s.width}" height="${s.height}" alt="The page on ${esc(s.name)}">` : ''}<figcaption><b>${bad ? '✗' : rules.length ? '!' : '✓'} ${esc(s.name)}</b><small>${s.width} × ${s.height}</small>${s.error ? `<small>${esc(s.error)}</small>` : rules.map((r) => `<small>${esc(RULES[r].title)}</small>`).join('')}</figcaption></figure>`;
+  };
+  const widths = !breaks ? '' : `<h2>Widths</h2>${breaks.length ? `<ul class="widths">${breaks.map((b) => `<li><b>${b.from === b.to ? b.from : `${b.from} to ${b.to}`} px</b> ${esc(RULES[b.rule].title)}${b.selector ? `<code>${esc(b.selector)}</code>` : ''}</li>`).join('')}</ul>` : '<p>Nothing breaks at any width.</p>'}`;
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title(url))}: every-phone report</title><style>
+:root{color-scheme:light dark;--bg:#f3f4f6;--card:#fff;--text:#111827;--soft:#4b5563;--line:#d1d5db;--error:#be123c;--warning:#b45309;--ok:#15803d}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1419;--card:#1b222b;--text:#e8ebef;--soft:#a9b4c0;--line:#36414d;--error:#fb7185;--warning:#fbbf24;--ok:#4ade80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:24px 16px 48px}
+h1{margin:0;font-size:clamp(24px,6vw,36px);line-height:1.2;overflow-wrap:anywhere}h2{margin:40px 0 14px;font-size:22px}h3{margin:0;font-size:18px;line-height:1.35}p{margin:0}
+.sum{margin-top:8px;color:var(--soft)}.sum b{color:var(--text)}small{display:block;color:var(--soft);font-size:14px}
+section{margin-bottom:14px;padding:16px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--error);border-radius:10px}section.warning{border-left-color:var(--warning)}
+.fix{margin-top:6px}ul{margin:12px 0 0;padding:0;list-style:none}li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}code{display:block;color:var(--soft);font:14px/1.45 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600}.widths{margin:0;padding:4px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px}.widths li:first-child{border-top:0}
+.screens{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:24px 20px;align-items:start}figure{margin:0;min-width:0}img{display:block;max-width:100%;width:auto;height:auto;max-height:460px;border:3px solid var(--ok);border-radius:10px;background:#fff}
+.error img{border-color:var(--error)}.warning img{border-color:var(--warning)}figcaption{margin-top:8px}.ok b{color:var(--ok)}.error figcaption b{color:var(--error)}.warning figcaption b{color:var(--warning)}
+footer{margin-top:40px;color:var(--soft);font-size:14px}
+</style></head><body><main>
+<h1>${esc(title(url))}</h1><p class="sum"><b>${good} of ${results.length}</b> screens without errors · ${errors} ${errors === 1 ? 'error' : 'errors'} · ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}</p>
+<h2>Problems</h2>${blocks || '<p>No problems found.</p>'}
+${widths}
+<h2>Screens</h2><div class="screens">${results.map(screen).join('')}</div>
+<footer>Checked with every-phone in Chrome. A box marks the main problem on each screen. A real iPhone can still behave differently.</footer>
+</main></body></html>
+`;
+}

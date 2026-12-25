@@ -1,6 +1,7 @@
 import { openBrowser } from './browser.js';
 import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
+import { drawReport } from './report.js';
 import { RULES } from './rules.js';
 import { openPhone } from './phone.js';
 import { SCREENS, TABLETS } from './screens.js';
@@ -11,8 +12,8 @@ const MENUS = 4;
 const RANK = Object.keys(RULES);
 
 /** Checks one page on every screen. Returns the findings, grouped, and one picture (PNG). */
-export async function check(url, { screens = SCREENS, menus = true, widths = false, timeout = 30000, onScreen = () => {} } = {}) {
-  const browser = await openBrowser();
+export async function check(url, { screens = SCREENS, menus = true, widths = false, report = false, timeout = 30000, onScreen = () => {}, browser: shared } = {}) {
+  const browser = shared ?? await openBrowser();
   try {
     const results = new Array(screens.length);
     let next = 0;
@@ -27,9 +28,9 @@ export async function check(url, { screens = SCREENS, menus = true, widths = fal
     // With no viewport tag a phone does not follow the width, so there is nothing to find.
     const breaks = widths && results.some((r) => !r.error) && !problems.some((p) => p.rule === 'no-viewport') ? await findWidths(browser, url, { timeout }) : null;
     const picture = await drawPicture(browser, { url, results, problems, breaks });
-    return { url, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), picture };
+    return { url, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), picture, ...(report && { report: drawReport({ url, results, problems, breaks }) }) };
   } finally {
-    await browser.close();
+    if (!shared) await browser.close();
   }
 }
 

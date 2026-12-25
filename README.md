@@ -56,6 +56,14 @@ npx every-phone https://example.com --widths
 
 It looks for sideways scrolling, controls that are cut off, and text over text. A problem less than 24 px wide can be missed when it does not start at one of the page's own media queries.
 
+## While you work
+
+```bash
+npx every-phone http://localhost:3000 --watch
+```
+
+It checks again each time you save a file, and says what is fixed and what is new. Start it in your project's folder.
+
 ## Is this not what Playwright does?
 
 Playwright checks what you tell it to check. every-phone finds phone layout problems you did not know about, with no test to write. It uses Playwright inside to drive Chrome.
@@ -72,6 +80,8 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 |---|---|
 | `--out <file>` | Where to save the picture (default `every-phone.png`) |
 | `--no-picture` | Do not save a picture |
+| `--report report.html` | Also save an HTML report: one file, to open or send |
+| `--watch` | Check again each time a file in this folder changes |
 | `--screens 320x568,667x375` | Check only these sizes |
 | `--tablets` | Also check six tablet screens |
 | `--widths` | Also find every width from 320 to 1280 px at which the page breaks |
