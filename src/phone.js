@@ -1,5 +1,14 @@
-/** Some sites send a different page to phones, so the browser has to say that it is one. A tablet does not say "Mobile". */
-const agent = (browser, tablet) => `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version().split('.')[0]}.0.0.0 ${tablet ? '' : 'Mobile '}Safari/537.36`;
+export const isWebkit = (browser) => browser.browserType().name() === 'webkit';
+
+/** Some sites send a different page to phones, so the browser has to say that it is one. A tablet does not say "Mobile", and an iPad says it is a Mac. */
+function agent(browser, tablet) {
+  const version = browser.version();
+  if (isWebkit(browser)) {
+    const [device, mobile] = tablet ? ['Macintosh; Intel Mac OS X 10_15_7', 'Safari/605.1.15'] : ['iPhone; CPU iPhone OS 18_7 like Mac OS X', 'Mobile/15E148 Safari/604.1'];
+    return `Mozilla/5.0 (${device}) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version.split('.').slice(0, 2).join('.')} ${mobile}`;
+  }
+  return `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version.split('.')[0]}.0.0.0 ${tablet ? '' : 'Mobile '}Safari/537.36`;
+}
 
 /** Opens the page in a browser window that behaves like a phone (or a tablet) of this size. */
 export async function openPhone(browser, url, { width, height, tablet = false }, timeout) {

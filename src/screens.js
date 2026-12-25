@@ -64,6 +64,7 @@ const upright = ({ name, width, height, tablet }) => ({ name, width, height, ...
 const sideways = (device) => ({ ...upright(device), name: `${device.name}, sideways`, width: device.height, height: device.width });
 const bothWays = (devices) => [...devices.map(upright), ...devices.map(sideways)];
 const EVERY = bothWays(DEVICES);
+const APPLE = new Set(bothWays(DEVICES.filter((d) => d.models.apple)).map(sizeOf));
 const named = (sizes) => sizes.split(' ').map((size) => EVERY.find((s) => sizeOf(s) === size));
 
 // The 15 screens every page is checked on: ten upright, five sideways. Few enough to be fast, and spread over every width.
@@ -83,11 +84,17 @@ export const GROUPS = {
 export const screensOf = (group) => bothWays(DEVICES.filter(GROUPS[group]));
 export const TABLETS = screensOf('tablets');
 
-/** The screens for the options of a command. Tablets are added to the 15; any other group is checked instead of them. */
-export function chooseScreens({ screens, ...options } = {}) {
+/**
+ * The screens for the options of a command. Tablets are added to the 15; any other group is checked instead of them.
+ * WebKit is the engine of Safari, so it gets only the sizes that Apple makes, unless sizes are asked for.
+ */
+export function chooseScreens({ screens, webkit, ...options } = {}) {
   const groups = Object.keys(GROUPS).filter((group) => options[group]);
-  const start = screens ? parseScreens(screens) : groups.some((group) => group !== 'tablets') ? [] : SCREENS;
-  return [...new Map([...start, ...groups.flatMap(screensOf)].map((s) => [sizeOf(s), s])).values()];
+  const other = webkit && groups.find((group) => ['samsung', 'google', 'android'].includes(group));
+  if (other) throw new Error(`--webkit is for iPhones and iPads, so it does not go together with --${other}.`);
+  const byApple = (list) => (webkit ? list.filter((s) => APPLE.has(sizeOf(s))) : list);
+  const start = screens ? parseScreens(screens) : groups.some((group) => group !== 'tablets') ? [] : byApple(SCREENS);
+  return [...new Map([...start, ...byApple(groups.flatMap(screensOf))].map((s) => [sizeOf(s), s])).values()];
 }
 
 /** Turns "320x568,375x667" into screens, using the built-in name when the size is a known one. */

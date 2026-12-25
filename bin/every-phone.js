@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { openBrowser } from '../src/browser.js';
+import { installWebkit, openBrowser } from '../src/browser.js';
 import { compare } from '../src/compare.js';
 import { spread } from '../src/comparison.js';
 import { check, pack, RULES, unpack, WIDTHS } from '../src/index.js';
@@ -22,6 +22,8 @@ const HELP = `every-phone: check a web page on ${SCREENS.length} phone screens
   --apple, --samsung, --google, --android, --foldables
                      only these phones, upright and sideways; --android is every Android phone (${screensOf('android').length} screens)
   --all-devices      all ${DEVICES.length} sizes, upright and sideways (${DEVICES.length * 2} screens): slow, for a last check
+  --webkit           use WebKit, the engine of Safari, instead of Chrome, on the sizes of iPhones and iPads
+  --install-webkit   download WebKit once (60 to 110 MB)
   --widths           also find every width from ${WIDTHS.from} to ${WIDTHS.to} px at which the page breaks
   --no-menus         do not open menus
   --save <file>      also save this check, to compare with later, for example before.json
@@ -39,12 +41,14 @@ let args;
 try {
   args = parseArgs({ allowPositionals: true, options: {
     out: { type: 'string', default: 'every-phone.png' }, 'no-picture': { type: 'boolean' }, screens: { type: 'string' },
-    'no-menus': { type: 'boolean' }, ...Object.fromEntries(Object.keys(GROUPS).map((group) => [group, { type: 'boolean' }])), widths: { type: 'boolean' }, json: { type: 'boolean' }, report: { type: 'string' }, save: { type: 'string' }, before: { type: 'string' }, watch: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
+    'no-menus': { type: 'boolean' }, ...Object.fromEntries(Object.keys(GROUPS).map((group) => [group, { type: 'boolean' }])), webkit: { type: 'boolean' }, 'install-webkit': { type: 'boolean' }, widths: { type: 'boolean' }, json: { type: 'boolean' }, report: { type: 'string' }, save: { type: 'string' }, before: { type: 'string' }, watch: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
 } catch (error) { fail(`${error.message}\n\n${HELP}`); }
 const { values: options, positionals } = args;
 if (options.version) { console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version); process.exit(0); }
 if (options.help) { console.log(HELP); process.exit(0); }
+if (options['install-webkit'] && !positionals.length) process.exit(installWebkit());
 if (positionals.length !== 1) fail(HELP);
+const engine = options.webkit ? 'webkit' : 'chrome';
 
 function toUrl(text) {
   if (/^(https?|file):\/\//i.test(text)) return text;
@@ -60,7 +64,7 @@ try {
   const url = toUrl(positionals[0]);
   const screens = chooseScreens(options);
   const before = options.before && await readBefore(options.before, screens);
-  if (!options.json) console.log(`Checking ${url} on ${count(screens.length, 'screen')}${options.widths ? ` and every width from ${WIDTHS.from} to ${WIDTHS.to} px` : ''}…\n`);
+  if (!options.json) console.log(`Checking ${url} on ${count(screens.length, 'screen')}${options.webkit ? ' in WebKit' : ''}${options.widths ? ` and every width from ${WIDTHS.from} to ${WIDTHS.to} px` : ''}…\n`);
   if (options.watch) await keepChecking(url, screens);
   else {
     const { data, failed } = await once(url, screens, { before });
@@ -77,14 +81,14 @@ async function readBefore(text, screens) {
     return unpack(readFileSync(text, 'utf8'), text);
   }
   if (!options.json) console.log(`Checking ${toUrl(text)} for the picture before…`);
-  const { run } = await check(toUrl(text), { screens, menus: !options['no-menus'], widths: options.widths, picture: false });
+  const { run } = await check(toUrl(text), { screens, menus: !options['no-menus'], widths: options.widths, picture: false, engine });
   if (run.results.every((s) => s.error)) throw new Error(`The page before could not be checked: ${run.results[0].error}`);
   return run;
 }
 
 /** Checks the page one time and saves the files that were asked for. */
 async function once(url, screens, { browser, before } = {}) {
-  const { picture, report, run, ...data } = await check(url, { screens, menus: !options['no-menus'], widths: options.widths, report: !!options.report, picture: !options['no-picture'], before, browser });
+  const { picture, report, run, ...data } = await check(url, { screens, menus: !options['no-menus'], widths: options.widths, report: !!options.report, picture: !options['no-picture'], before, browser, engine });
   const failed = data.screens.filter((s) => s.error);
   if (failed.length === screens.length) throw new Error(`The page could not be checked: ${failed[0].error}`);
   if (!options['no-picture']) { data.picture = path.resolve(options.out); writeFileSync(data.picture, picture); }
@@ -100,7 +104,7 @@ async function once(url, screens, { browser, before } = {}) {
 }
 
 async function keepChecking(url, screens) {
-  const browser = await openBrowser();
+  const browser = await openBrowser(engine);
   // For a file, its own folder; for an address, the folder the command was started in.
   const folder = existsSync(positionals[0]) ? path.dirname(path.resolve(positionals[0])) : process.cwd();
   let before = null;
@@ -142,6 +146,7 @@ function print(data, failed, total) {
   for (const s of failed) console.log(`? ${s.name} (${s.width}x${s.height}) could not be checked: ${s.error}`);
   if (comparison) printComparison(comparison);
   console.log(summary(data));
+  if (options.webkit) console.log('Not checked in WebKit: the iPhone home bar. A check without --webkit does that.');
   if (saved) console.log(`Saved: ${saved}`);
   if (picture) console.log(`Picture: ${picture}`);
   if (report) console.log(`Report: ${report}`);
