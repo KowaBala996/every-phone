@@ -6,7 +6,7 @@ import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
 import { RULES } from './rules.js';
-import { openPhone, photograph } from './phone.js';
+import { openPhone, photograph, tap } from './phone.js';
 import { DEVICES, SCREENS, TABLETS } from './screens.js';
 import { pack, unpack } from './saved.js';
 import { title } from './text.js';
@@ -106,7 +106,7 @@ async function openMenus(context, page, { width: W, height: H }, result, worstBe
     try {
       const name = await handle.evaluate((el) => (el.innerText || el.getAttribute('aria-label') || 'menu').trim().replace(/\s+/g, ' ').slice(0, 30));
       await page.evaluate(inspect, { W, H, phase: 'before' });
-      await handle.click({ timeout: 1500 });
+      await tap(handle);
       await page.waitForTimeout(350);
       const fresh = (await page.evaluate(inspect, { W, H, phase: 'menu' })).filter((f) => !known.has(f.rule + f.detail));
       // The page was already too wide: a different width is not a new problem.
@@ -119,7 +119,7 @@ async function openMenus(context, page, { width: W, height: H }, result, worstBe
         result.shot = await photograph(page, { type: 'jpeg', quality: 80 });
         await page.evaluate(() => document.getElementById('__every-phone-mark')?.remove());
       }
-      await handle.click({ timeout: 800 }).catch(() => page.keyboard.press('Escape'));
+      await tap(handle, 800).catch(() => page.keyboard.press('Escape'));
       await page.waitForTimeout(150);
     } catch { /* the button went away or is covered; the next one may still work */ }
   }
