@@ -21,7 +21,7 @@ export function spread({ screens, screensBefore }) {
 }
 
 /** Lays each screen out twice, before and after, on one sheet and photographs it. */
-export async function drawComparison(browser, { url, comparison }) {
+export async function drawComparison(browser, { url, comparison, engine = 'Chrome' }) {
   const { pairs, fixed, added, left, good, widths, skipped, page } = comparison;
   const shot = (s, label) => `<div class="${stateOf(s)}" style="width:${Math.round(s.width * SCALE)}px"><div class="shot" style="height:${Math.round(s.height * SCALE)}px">${s.shot ? `<img src="data:image/jpeg;base64,${s.shot.toString('base64')}">` : ''}</div><b>${label}</b><span>${verdict(s)}</span></div>`;
   const pair = (p) => `<figure style="width:${Math.round(p.after.width * SCALE) * 2 + 10}px"><figcaption><b>${esc(p.after.name)}</b> <span>${p.after.width} × ${p.after.height}</span></figcaption><div class="pair">${shot(p.before, 'Before')}${shot(p.after, 'After')}</div></figure>`;
@@ -46,6 +46,6 @@ export async function drawComparison(browser, { url, comparison }) {
     <div class="lists">${list('ok', 'fixed', fixed, 'Nothing is gone yet.')}${list(added.some((p) => p.level === 'error') ? 'error' : added.length ? 'warning' : 'ok', 'new', added, 'Nothing new broke.')}${list(left.some((p) => p.level === 'error') ? 'error' : left.length ? 'warning' : 'ok', 'still there', left, 'Nothing is left.')}</div>
     ${widths ? `<div class="widths"><b>Widths</b> ${widths.fixed.length ? `Fixed: ${changed(widths.fixed)}. ` : ''}${widths.added.length ? `New: ${changed(widths.added)}.` : ''}${widths.fixed.length || widths.added.length ? '' : 'No change.'}</div>` : ''}
     ${upright.length ? `<section>${upright.map(pair).join('')}</section>` : ''}${sideways.length ? `<section>${sideways.map(pair).join('')}</section>` : ''}
-    <footer>Checked with every-phone. A box marks the main problem on each screen.${skipped ? ` ${count(skipped, 'screen')} not compared, because the page was not checked on ${skipped === 1 ? 'it' : 'them'} both times.` : ''}</footer>`;
+    <footer>Checked with every-phone in ${engine}. A box marks the main problem on each screen.${skipped ? ` ${count(skipped, 'screen')} not compared, because the page was not checked on ${skipped === 1 ? 'it' : 'them'} both times.` : ''}</footer>`;
   return drawSheet(browser, html);
 }

@@ -1,4 +1,4 @@
-import { openBrowser } from './browser.js';
+import { ENGINES, openBrowser } from './browser.js';
 import { compareRuns } from './compare.js';
 import { drawComparison } from './comparison.js';
 import { group } from './group.js';
@@ -6,7 +6,7 @@ import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
 import { RULES } from './rules.js';
-import { openPhone, photograph, tap } from './phone.js';
+import { isWebkit, openPhone, photograph, tap } from './phone.js';
 import { DEVICES, SCREENS, TABLETS } from './screens.js';
 import { pack, unpack } from './saved.js';
 import { title } from './text.js';
@@ -18,10 +18,12 @@ const RANK = Object.keys(RULES);
 
 /**
  * Checks one page on every screen. Returns the findings, grouped, and one picture (PNG).
+ * `engine` is "chrome" or "webkit". A `browser` that is already open is used as it is.
  * With `before` (the `run` of an earlier check, or what unpack() returns) it also says what changed, and the picture shows both.
  */
-export async function check(url, { screens = SCREENS, menus = true, widths = false, report = false, picture = true, before = null, timeout = 30000, onScreen = () => {}, browser: shared } = {}) {
-  const browser = shared ?? await openBrowser();
+export async function check(url, { screens = SCREENS, menus = true, widths = false, report = false, picture = true, before = null, timeout = 30000, engine = 'chrome', onScreen = () => {}, browser: shared } = {}) {
+  const browser = shared ?? await openBrowser(engine);
+  const used = isWebkit(browser) ? 'webkit' : 'chrome';
   try {
     const results = new Array(screens.length);
     let next = 0;
@@ -35,13 +37,19 @@ export async function check(url, { screens = SCREENS, menus = true, widths = fal
     const problems = group(results);
     // With no viewport tag a phone does not follow the width, so there is nothing to find.
     const breaks = widths && results.some((r) => !r.error) && !problems.some((p) => p.rule === 'no-viewport') ? await findWidths(browser, url, { timeout }) : null;
-    const run = { url, page: title(url), date: new Date(), menus, results, breaks };
+    const run = { url, engine: used, page: title(url), date: new Date(), menus, results, breaks };
     const comparison = before && compareRuns(before, run);
-    const drawn = !picture ? null : comparison ? await drawComparison(browser, { url, comparison }) : await drawPicture(browser, { url, results, problems, breaks });
-    return { url, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison }) }) };
+    const drawn = picture ? await draw(browser, (artist) => (comparison ? drawComparison(artist, { url, comparison, engine: ENGINES[used] }) : drawPicture(artist, { url, results, problems, breaks, engine: ENGINES[used] }))) : null;
+    return { url, engine: used, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison, engine: ENGINES[used] }) }) };
   } finally {
     if (!shared) await browser.close();
   }
+}
+
+/** The sheet is drawn in Chrome when it is there, because small text in WebKit's pictures is rough on Windows. */
+async function draw(browser, sheet) {
+  const artist = isWebkit(browser) ? await openBrowser().catch(() => null) : null;
+  try { return await sheet(artist ?? browser); } finally { await artist?.close(); }
 }
 
 async function checkScreen(browser, url, screen, { menus, timeout }) {

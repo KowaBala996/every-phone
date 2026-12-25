@@ -63,7 +63,7 @@ npx every-phone https://example.com --all-devices
 
 **Where the sizes come from.** Each size is in CSS pixels, not the physical pixels in an advert, and says its source: Apple, Google, or measurements of real traffic by DeviceAtlas. Models whose sources disagree are left out, such as the Galaxy Z Flip, the Z Fold6 and later, the Galaxy Tab S9 and later, and OnePlus. You can check any size yourself with `--screens 360x880`.
 
-**What it is not.** It is Chrome at the size of that phone, not the phone. The browser's own bars, which take part of the screen, are not taken off, and a visitor can change the size with larger text or display zoom.
+**What it is not.** It is Chrome (or WebKit) at the size of that phone, not the phone. The browser's own bars, which take part of the screen, are not taken off, and a visitor can change the size with larger text or display zoom.
 
 ## Between the screens
 
@@ -79,6 +79,17 @@ npx every-phone https://example.com --widths
 ```
 
 It looks for sideways scrolling, controls that are cut off, and text over text. A problem less than 24 px wide can be missed when it does not start at one of the page's own media queries.
+
+## In Safari's engine
+
+Every browser on an iPhone uses WebKit, and some pages break only there. Install it once, then add `--webkit`:
+
+```bash
+npx every-phone --install-webkit
+npx every-phone https://example.com --webkit
+```
+
+It downloads 60 to 110 MB from Playwright and checks the sizes of iPhones; add `--tablets` for iPads. This is the same engine as Safari, but not Safari on an iPhone: fonts, the keyboard and the browser's bars are different, and the home bar is not checked.
 
 ## While you work
 
@@ -132,6 +143,8 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 | `--apple`, `--samsung`, `--google`, `--android`, `--foldables` | Check only these phones, upright and sideways |
 | `--all-devices` | Check all 41 sizes, upright and sideways |
 | `--widths` | Also find every width from 320 to 1280 px at which the page breaks |
+| `--webkit` | Use WebKit, the engine of Safari, on the sizes of iPhones and iPads |
+| `--install-webkit` | Download WebKit once |
 | `--no-menus` | Do not open menus |
 | `--json` | Print the result as JSON |
 
@@ -145,7 +158,7 @@ It also accepts an HTML file: `npx every-phone page.html`. If Chrome is somewher
 
 ## Limits
 
-- It uses Chrome. A real iPhone can still behave differently, so try important pages on one.
+- It uses Chrome, or WebKit with `--webkit`. A real iPhone can still behave differently, so try important pages on one.
 - It opens up to four menus on each screen. It does not sign in, fill in forms or follow links.
 - While it opens menus it stops the page from sending anything but simple reads.
 - Content that changes by itself, such as adverts, can show up as fixed or new in a comparison.

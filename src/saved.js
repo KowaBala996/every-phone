@@ -2,11 +2,11 @@ import { RULES } from './rules.js';
 import { title } from './text.js';
 
 /** A check as text, to compare with later. It has the pictures, but no folder names. */
-export function pack({ url, menus, results, breaks }) {
+export function pack({ url, engine, menus, results, breaks }) {
   const screens = results.map(({ name, width, height, tablet, error, findings, shot }) => ({
     name, width, height, tablet, error, findings: findings.map(({ rule, detail, selector, menu }) => ({ rule, detail, selector, menu })), shot: shot?.toString('base64') ?? null,
   }));
-  return JSON.stringify({ everyPhone: 1, page: title(url), date: new Date().toISOString(), menus, screens, widths: breaks });
+  return JSON.stringify({ everyPhone: 1, page: title(url), date: new Date().toISOString(), engine, menus, screens, widths: breaks });
 }
 
 /** Reads it back. The file may come from someone else, so nothing in it is trusted. */
@@ -26,5 +26,5 @@ export function unpack(text, name = 'This file') {
   });
   const breaks = Array.isArray(data.widths) ? data.widths.filter((b) => known(b) && size(b.from) && size(b.to) && b.from <= b.to) : null;
   const date = new Date(data.date);
-  return { page: data.page, date: Number.isNaN(date.getTime()) ? null : date, menus: data.menus !== false, results, breaks };
+  return { page: data.page, engine: data.engine === 'webkit' ? 'webkit' : 'chrome', date: Number.isNaN(date.getTime()) ? null : date, menus: data.menus !== false, results, breaks };
 }

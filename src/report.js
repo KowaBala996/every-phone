@@ -4,7 +4,7 @@ import { RULES } from './rules.js';
 import { esc, title } from './text.js';
 
 /** One HTML file with everything in it: no script, nothing loaded from elsewhere, readable on a phone. */
-export function drawReport({ url, results, problems, breaks, comparison }) {
+export function drawReport({ url, results, problems, breaks, comparison, engine = 'Chrome' }) {
   const errors = problems.filter((p) => p.level === 'error').length;
   const warnings = problems.length - errors;
   const good = results.filter((s) => !s.error && !s.findings.some((f) => RULES[f.rule].level === 'error')).length;
@@ -44,7 +44,7 @@ footer{margin-top:40px;color:var(--soft);font-size:14px}
 ${changes}<h2>${comparison ? 'Problems now' : 'Problems'}</h2>${blocks || '<p>No problems found.</p>'}
 ${widths}
 <h2>Screens</h2><div class="screens">${comparison ? comparison.pairs.map(both).join('') + results.filter((s) => !comparison.pairs.some((p) => p.after.width === s.width && p.after.height === s.height)).map(screen).join('') : results.map(screen).join('')}</div>
-<footer>Checked with every-phone in Chrome. A box marks the main problem on each screen. A real iPhone can still behave differently.</footer>
+<footer>Checked with every-phone in ${engine}. A box marks the main problem on each screen. A real iPhone can still behave differently.</footer>
 </main></body></html>
 `;
 }

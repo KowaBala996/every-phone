@@ -31,6 +31,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm ci
+      - name: Install WebKit the way a user does
+        run: node bin/every-phone.js --install-webkit
+      - name: System libraries that WebKit needs
+        if: runner.os == 'Linux'
+        run: node node_modules/playwright-core/cli.js install-deps webkit
       - run: npm test
       - name: Install the package in an empty folder and run it
         shell: bash

@@ -1,3 +1,4 @@
+import { ENGINES } from './browser.js';
 import { byRank, group, sameNumbers, stateOf } from './group.js';
 import { sizeOf } from './screens.js';
 
@@ -41,6 +42,7 @@ export function compare(before, after) {
  * a page that did not load has no problems to find, and that must not look like a fix.
  */
 export function compareRuns(before, after) {
+  if ((before.engine ?? 'chrome') !== (after.engine ?? 'chrome')) throw new Error(`The check before was made in ${ENGINES[before.engine ?? 'chrome']} and this one in ${ENGINES[after.engine ?? 'chrome']}. Use the same for both.`);
   const old = new Map(before.results.filter((s) => !s.error).map((s) => [sizeOf(s), s]));
   const pairs = after.results.filter((s) => !s.error && old.has(sizeOf(s))).map((s) => ({ before: old.get(sizeOf(s)), after: s }));
   if (!pairs.length) throw new Error('There is nothing to compare: no screen was checked both before and after.');

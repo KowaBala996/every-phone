@@ -4,7 +4,7 @@ import { esc, title } from './text.js';
 import { WIDTHS } from './widths.js';
 
 /** Lays every screen out on one sheet and photographs it. */
-export async function drawPicture(browser, { url, results, problems, breaks }) {
+export async function drawPicture(browser, { url, results, problems, breaks, engine = 'Chrome' }) {
   const errors = problems.filter((p) => p.level === 'error').length;
   const warnings = problems.length - errors;
   const card = (s) => {
@@ -32,7 +32,7 @@ export async function drawPicture(browser, { url, results, problems, breaks }) {
     <div class="score">${good} / ${results.length}<small>screens without errors</small></div></header>
     ${upright.length ? `<section>${upright.map(card).join('')}</section>` : ''}${sideways.length ? `<section>${sideways.map(card).join('')}</section>` : ''}
     ${breaks ? widthsPart(breaks) : ''}
-    <footer>Checked with every-phone. A box marks the main problem on each screen.</footer>`;
+    <footer>Checked with every-phone in ${engine}. A box marks the main problem on each screen.</footer>`;
   return drawSheet(browser, html);
 }
 
