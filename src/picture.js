@@ -1,9 +1,10 @@
 import { RULES } from './rules.js';
+import { WIDTHS } from './widths.js';
 
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** Lays every screen out on one sheet and photographs it. */
-export async function drawPicture(browser, { url, results, problems }) {
+export async function drawPicture(browser, { url, results, problems, breaks }) {
   const errors = problems.filter((p) => p.level === 'error').length;
   const warnings = problems.length - errors;
   const card = (s) => {
@@ -26,10 +27,11 @@ export async function drawPicture(browser, { url, results, problems }) {
     section{display:flex;flex-wrap:wrap;gap:28px 24px;align-items:flex-start;margin-bottom:32px}figure{margin:0}
     .shot{overflow:hidden;border-radius:12px;background:#fff;border:3px solid #16a34a}.shot img{display:block;width:100%;height:100%}
     .warn .shot{border-color:#d97706}.bad .shot{border-color:#e11d48}figcaption{margin-top:9px;font-size:14px}figcaption b{display:block}.ok b{color:#15803d}.warn b{color:#b45309}.bad b{color:#be123c}
-    figcaption span{color:#4b5563}ul{margin:4px 0 0;padding-left:16px}footer{color:#4b5563;font-size:14px}
-    </style><body><header><div><h1>${esc(title(url))}</h1><p>${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}</p></div>
+    figcaption span{color:#4b5563}ul{margin:4px 0 0;padding-left:16px}h2{margin:0 0 14px;font-size:20px}.widths{margin-bottom:32px;max-width:1100px}.widths div{margin-bottom:12px}.widths b{color:#be123c}.widths i{display:block;position:relative;height:14px;margin-top:5px;border-radius:7px;background:#bbf7d0}.widths i u{position:absolute;top:0;bottom:0;min-width:4px;border-radius:7px;background:#e11d48}.widths p{display:flex;justify-content:space-between;margin:0;color:#4b5563;font-size:14px}footer{color:#4b5563;font-size:14px}
+    </style><body><header><div><h1>${esc(title(url))}</h1><p>${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}${breaks?.length ? ', breaks at some widths' : ''}</p></div>
     <div class="score">${good} / ${results.length}<small>screens without errors</small></div></header>
     ${upright.length ? `<section>${upright.map(card).join('')}</section>` : ''}${sideways.length ? `<section>${sideways.map(card).join('')}</section>` : ''}
+    ${breaks ? widthsPart(breaks) : ''}
     <footer>Checked with every-phone. A box marks the main problem on each screen.</footer>`;
   const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1.5, javaScriptEnabled: false });
   try {
@@ -39,6 +41,14 @@ export async function drawPicture(browser, { url, results, problems }) {
   } finally {
     await context.close();
   }
+}
+
+/** One bar for each problem: green is the whole range of widths, red is where the page breaks. */
+function widthsPart(breaks) {
+  const at = (w) => (((w - WIDTHS.from) / (WIDTHS.to - WIDTHS.from)) * 100).toFixed(2);
+  const px = (b) => (b.from === b.to ? `${b.from} px` : `${b.from} to ${b.to} px`);
+  const rows = breaks.slice(0, 8).map((b) => `<div><b>${px(b)}</b> ${esc(RULES[b.rule].title)}<i><u style="left:${at(b.from)}%;width:${(at(b.to) - at(b.from)).toFixed(2)}%"></u></i></div>`).join('');
+  return `<div class="widths"><h2>${breaks.length ? 'Widths at which the page breaks' : 'Nothing breaks at any width'}</h2>${rows || '<div><i></i></div>'}${breaks.length > 8 ? `<div>and ${breaks.length - 8} more</div>` : ''}<p><span>${WIDTHS.from} px</span><span>${WIDTHS.to} px</span></p></div>`;
 }
 
 /** A file on the computer shows only its name, so a shared picture does not give away folders. */

@@ -2,14 +2,16 @@ import { openBrowser } from './browser.js';
 import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { RULES } from './rules.js';
-import { SCREENS } from './screens.js';
+import { openPhone } from './phone.js';
+import { SCREENS, TABLETS } from './screens.js';
+import { findWidths, WIDTHS } from './widths.js';
 
 const AT_ONCE = 4;
 const MENUS = 4;
 const RANK = Object.keys(RULES);
 
 /** Checks one page on every screen. Returns the findings, grouped, and one picture (PNG). */
-export async function check(url, { screens = SCREENS, menus = true, timeout = 30000, onScreen = () => {} } = {}) {
+export async function check(url, { screens = SCREENS, menus = true, widths = false, timeout = 30000, onScreen = () => {} } = {}) {
   const browser = await openBrowser();
   try {
     const results = new Array(screens.length);
@@ -22,8 +24,10 @@ export async function check(url, { screens = SCREENS, menus = true, timeout = 30
       }
     }));
     const problems = group(results);
-    const picture = await drawPicture(browser, { url, results, problems });
-    return { url, screens: results.map(({ shot, ...rest }) => rest), problems, picture };
+    // With no viewport tag a phone does not follow the width, so there is nothing to find.
+    const breaks = widths && results.some((r) => !r.error) && !problems.some((p) => p.rule === 'no-viewport') ? await findWidths(browser, url, { timeout }) : null;
+    const picture = await drawPicture(browser, { url, results, problems, breaks });
+    return { url, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), picture };
   } finally {
     await browser.close();
   }
@@ -31,14 +35,11 @@ export async function check(url, { screens = SCREENS, menus = true, timeout = 30
 
 async function checkScreen(browser, url, screen, { menus, timeout }) {
   const { width: W, height: H } = screen;
-  const context = await browser.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', userAgent: phoneAgent(browser) });
-  const page = await context.newPage();
-  page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
   const result = { ...screen, findings: [], error: null, shot: null };
+  let context;
   try {
-    const response = await page.goto(url, { waitUntil: 'load', timeout });
-    if (response && response.status() >= 400) throw new Error(`the page answered ${response.status()}`);
-    await settle(page);
+    let page;
+    ({ context, page } = await openPhone(browser, url, screen, timeout));
     const findings = await page.evaluate(inspect, { W, H, phase: 'page' });
     findings.push(...await homeBar(context, page, screen));
     result.findings = findings;
@@ -52,13 +53,10 @@ async function checkScreen(browser, url, screen, { menus, timeout }) {
   } catch (error) {
     result.error = explain(String(error?.message ?? error).split('\n')[0]);
   } finally {
-    await context.close();
+    await context?.close();
   }
   return result;
 }
-
-/** Some sites send a different page to phones, so the browser has to say that it is one. */
-const phoneAgent = (browser) => `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${browser.version().split('.')[0]}.0.0.0 Mobile Safari/537.36`;
 
 /** Says the usual loading failures in plain words. */
 function explain(message) {
@@ -69,15 +67,9 @@ function explain(message) {
   return message;
 }
 
-/** Waits for late content, but never for long: some pages load things for ever. */
-async function settle(page) {
-  await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
-  await page.evaluate(() => document.fonts?.ready.then(() => true)).catch(() => {});
-}
-
-async function homeBar(context, page, { width: W, height: H }) {
+async function homeBar(context, page, { width: W, height: H, tablet }) {
   const upright = H > W;
-  const bar = upright ? 34 : 21;
+  const bar = tablet ? 20 : upright ? 34 : 21;
   let session;
   try {
     session = await context.newCDPSession(page);
@@ -139,4 +131,4 @@ function group(results) {
   return [...groups.values()].sort((a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule) || b.screens.length - a.screens.length);
 }
 
-export { RULES, SCREENS };
+export { RULES, SCREENS, TABLETS, WIDTHS };

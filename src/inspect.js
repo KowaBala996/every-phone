@@ -1,6 +1,6 @@
 // This function is sent to the page and runs there, so it must not use anything outside itself.
 // phase: "page" looks at everything; "before" notes what is showing just before a menu opens; "menu" looks only at
-// what the open menu brought.
+// what the open menu brought; "width" looks only at what a change of width can break.
 export async function inspect({ W, H, phase }) {
   const found = [];
   const root = document.documentElement;
@@ -77,7 +77,7 @@ export async function inspect({ W, H, phase }) {
   const shown = [...document.querySelectorAll(CONTROLS)].filter(visible);
   // An open menu often stops the page behind it from scrolling, which is fine. Only what the menu itself brought is checked.
   if (phase === 'page') window.__everyPhoneSeen = new Set(shown);
-  const controls = phase === 'page' ? shown : shown.filter((el) => !window.__everyPhoneSeen?.has(el));
+  const controls = phase !== 'menu' ? shown : shown.filter((el) => !window.__everyPhoneSeen?.has(el));
 
   // --- Controls hidden past the right edge ---
   // A slider also keeps its other slides past the edge, so a control only counts when the page itself, or a box
@@ -87,7 +87,7 @@ export async function inspect({ W, H, phase }) {
       const r = el.getBoundingClientRect();
       if (r.right - W < r.width * 0.4 || r.left > W * 3 || scrollerX(el)) continue;
       const moved = up(el, (p) => /absolute|fixed/.test(style(p).position) || style(p).transform !== 'none' || style(p).translate !== 'none');
-      if (moved && phase === 'page') continue;
+      if (moved && phase !== 'menu') continue;
       const cutter = up(el.parentElement, (p) => p !== document.body && /hidden|clip|auto|scroll/.test(style(p).overflowX));
       if (cutter && !cutter.querySelector('main,h1') && !cutter.matches('main')) continue;
       add('cut-off', el, `"${label(el)}"`);
@@ -110,6 +110,8 @@ export async function inspect({ W, H, phase }) {
     if (!hit || el.contains(hit) || hit.contains(el)) return null;
     return bars.find((b) => b.contains(hit) && !b.contains(el)) ?? null;
   };
+
+  if (phase === 'width') { checkText(); return found; }
 
   // --- Controls below the last point the page can scroll to ---
   if (!locked) go(root.scrollHeight);
@@ -229,34 +231,38 @@ export async function inspect({ W, H, phase }) {
     if (size < 16) add('input-zoom', el, `"${label(el)}" uses ${size}px text`);
   }
 
+  checkText();
+  return found;
+
   // --- Text: too small, or printed over other text ---
-  const pieces = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const small = new Set();
-  for (let node = walker.nextNode(); node && pieces.length < 1500; node = walker.nextNode()) {
-    const text = node.data.trim();
-    const el = node.parentElement;
-    if (text.length < 3 || !el || el.closest('script,style,noscript,svg,sup,sub,select,textarea') || !visible(el)) continue;
-    const size = parseFloat(style(el).fontSize);
-    if (size < 12 && text.length > 3 && !small.has(el)) { small.add(el); add('small-text', el, `"${words(text)}" is ${Math.round(size * 10) / 10}px`); }
-    if (up(el, (p) => /absolute|fixed|sticky/.test(style(p).position) || style(p).overflow !== 'visible' || style(p).transform !== 'none' || +style(p).opacity < 0.5)) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    for (const r of range.getClientRects()) if (r.width > 8 && r.height > 6 && r.left < W && r.right > 0) pieces.push({ r, el, text });
-  }
-  pieces.sort((a, b) => a.r.top - b.r.top);
-  const seen = new Set();
-  for (let i = 0; i < pieces.length; i++) {
-    for (let j = i + 1; j < pieces.length && pieces[j].r.top < pieces[i].r.bottom; j++) {
-      const a = pieces[i];
-      const b = pieces[j];
-      if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el) || seen.has(a.el)) continue;
-      const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
-      const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
-      if (x > 8 && y > Math.min(a.r.height, b.r.height) * 0.6) { seen.add(a.el); add('text-overlap', a.el, `"${words(a.text)}" and "${words(b.text)}"`); }
+  function checkText() {
+    const pieces = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const small = new Set();
+    for (let node = walker.nextNode(); node && pieces.length < 1500; node = walker.nextNode()) {
+      const text = node.data.trim();
+      const el = node.parentElement;
+      if (text.length < 3 || !el || el.closest('script,style,noscript,svg,sup,sub,select,textarea') || !visible(el)) continue;
+      const size = parseFloat(style(el).fontSize);
+      if (phase === 'page' && size < 12 && text.length > 3 && !small.has(el)) { small.add(el); add('small-text', el, `"${words(text)}" is ${Math.round(size * 10) / 10}px`); }
+      if (up(el, (p) => /absolute|fixed|sticky/.test(style(p).position) || style(p).overflow !== 'visible' || style(p).transform !== 'none' || +style(p).opacity < 0.5)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) if (r.width > 8 && r.height > 6 && r.left < W && r.right > 0) pieces.push({ r, el, text });
+    }
+    pieces.sort((a, b) => a.r.top - b.r.top);
+    const seen = new Set();
+    for (let i = 0; i < pieces.length; i++) {
+      for (let j = i + 1; j < pieces.length && pieces[j].r.top < pieces[i].r.bottom; j++) {
+        const a = pieces[i];
+        const b = pieces[j];
+        if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el) || seen.has(a.el)) continue;
+        const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+        const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+        if (x > 8 && y > Math.min(a.r.height, b.r.height) * 0.6) { seen.add(a.el); add('text-overlap', a.el, `"${words(a.text)}" and "${words(b.text)}"`); }
+      }
     }
   }
-  return found;
 }
 
 /** Runs in the page after the browser has been told about the notch and the home bar. */

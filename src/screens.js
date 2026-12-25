@@ -17,6 +17,16 @@ export const SCREENS = [
   { name: 'iPhone Duo, open', width: 890, height: 626 },
 ];
 
+// Added with --tablets.
+export const TABLETS = [
+  { name: 'iPad mini', width: 744, height: 1133, tablet: true },
+  { name: 'Android tablet', width: 800, height: 1280, tablet: true },
+  { name: 'iPad', width: 820, height: 1180, tablet: true },
+  { name: 'iPad Pro 13-inch', width: 1032, height: 1376, tablet: true },
+  { name: 'iPad mini, sideways', width: 1133, height: 744, tablet: true },
+  { name: 'iPad Pro 13-inch, sideways', width: 1376, height: 1032, tablet: true },
+];
+
 /** Turns "320x568,375x667" into screens, using the built-in name when the size is a known one. */
 export function parseScreens(text) {
   return text.split(',').map((part) => {
@@ -24,6 +34,6 @@ export function parseScreens(text) {
     if (!match) throw new Error(`"${part.trim()}" is not a screen size. Write sizes like 320x568,375x667.`);
     const width = Number(match[1]);
     const height = Number(match[2]);
-    return SCREENS.find((s) => s.width === width && s.height === height) ?? { name: `${width} × ${height}`, width, height };
+    return [...SCREENS, ...TABLETS].find((s) => s.width === width && s.height === height) ?? { name: `${width} × ${height}`, width, height };
   });
 }
