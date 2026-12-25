@@ -1,18 +1,26 @@
 import { openBrowser } from './browser.js';
+import { compareRuns } from './compare.js';
+import { drawComparison } from './comparison.js';
+import { group } from './group.js';
 import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
 import { RULES } from './rules.js';
 import { openPhone, photograph } from './phone.js';
 import { SCREENS, TABLETS } from './screens.js';
+import { pack, unpack } from './saved.js';
+import { title } from './text.js';
 import { findWidths, WIDTHS } from './widths.js';
 
 const AT_ONCE = 4;
 const MENUS = 4;
 const RANK = Object.keys(RULES);
 
-/** Checks one page on every screen. Returns the findings, grouped, and one picture (PNG). */
-export async function check(url, { screens = SCREENS, menus = true, widths = false, report = false, timeout = 30000, onScreen = () => {}, browser: shared } = {}) {
+/**
+ * Checks one page on every screen. Returns the findings, grouped, and one picture (PNG).
+ * With `before` (the `run` of an earlier check, or what unpack() returns) it also says what changed, and the picture shows both.
+ */
+export async function check(url, { screens = SCREENS, menus = true, widths = false, report = false, picture = true, before = null, timeout = 30000, onScreen = () => {}, browser: shared } = {}) {
   const browser = shared ?? await openBrowser();
   try {
     const results = new Array(screens.length);
@@ -27,8 +35,10 @@ export async function check(url, { screens = SCREENS, menus = true, widths = fal
     const problems = group(results);
     // With no viewport tag a phone does not follow the width, so there is nothing to find.
     const breaks = widths && results.some((r) => !r.error) && !problems.some((p) => p.rule === 'no-viewport') ? await findWidths(browser, url, { timeout }) : null;
-    const picture = await drawPicture(browser, { url, results, problems, breaks });
-    return { url, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), picture, ...(report && { report: drawReport({ url, results, problems, breaks }) }) };
+    const run = { url, page: title(url), date: new Date(), menus, results, breaks };
+    const comparison = before && compareRuns(before, run);
+    const drawn = !picture ? null : comparison ? await drawComparison(browser, { url, comparison }) : await drawPicture(browser, { url, results, problems, breaks });
+    return { url, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison }) }) };
   } finally {
     if (!shared) await browser.close();
   }
@@ -65,7 +75,7 @@ function explain(message) {
   if (/ERR_CONNECTION_REFUSED/.test(message)) return 'nothing answers at this address. If it is your own project, start it first.';
   if (/ERR_INTERNET_DISCONNECTED/.test(message)) return 'this computer is not connected to the internet.';
   if (/Timeout .* exceeded/.test(message)) return 'the page took too long to load.';
-  return message;
+  return message.replace(/file:\/\/\S*\//g, ''); // no folder names in something people share
 }
 
 async function homeBar(context, page, { width: W, height: H, tablet }) {
@@ -117,19 +127,4 @@ async function openMenus(context, page, { width: W, height: H }, result, worstBe
 
 const sortFindings = (list) => [...list].sort((a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule));
 
-/** Puts the same finding on several screens into one line. Sizes differ per screen, so numbers are ignored. */
-function group(results) {
-  const groups = new Map();
-  for (const screen of results) {
-    for (const finding of screen.findings) {
-      const same = `${finding.rule}|${finding.selector}|${finding.menu ?? ''}|${finding.detail.replace(/[\d.]+/g, '#')}`;
-      const entry = groups.get(same) ?? { rule: finding.rule, ...RULES[finding.rule], detail: finding.detail, selector: finding.selector, menu: finding.menu, screens: [] };
-      const size = `${screen.width}x${screen.height}`;
-      if (!entry.screens.includes(size)) entry.screens.push(size);
-      groups.set(same, entry);
-    }
-  }
-  return [...groups.values()].sort((a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule) || b.screens.length - a.screens.length);
-}
-
-export { RULES, SCREENS, TABLETS, WIDTHS };
+export { pack, unpack, RULES, SCREENS, TABLETS, WIDTHS };

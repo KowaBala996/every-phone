@@ -12,17 +12,17 @@ Check the page, fix the source, check again, and show a picture of before and af
 1. **Get an address.** Use the running dev server (for example `http://localhost:3000/orders`), a public address, or an HTML file. If the project has a dev server that is not running, start it.
 2. **Check it and keep the picture:**
    ```bash
-   npx every-phone <address> --json --out <temporary folder>/before.png
+   npx every-phone <address> --json --out <temporary folder>/before.png --save <temporary folder>/before.json
    ```
-   Keep the pictures out of the project, so they are not committed by accident. Exit code 0 means no errors, 1 means errors were found, 2 means the page could not be checked.
+   Keep these files out of the project, so they are not committed by accident. Exit code 0 means no errors, 1 means errors were found, 2 means the page could not be checked.
 3. **Read `problems`.** Each one has `rule`, `level`, `detail`, `selector`, `menu` (the menu that was open, if any), `screens` and `fix`. Fix every `error`. Fix a `warning` when it is simple and keeps the design; otherwise tell the user about it.
 4. **Fix the source, not the symptom.**
    - Find the component or style that makes the element. `selector` is a hint from the finished page.
    - Do not add `overflow-x: hidden` to the page. It hides the problem and leaves buttons cut off.
    - Do not turn off zoom to stop the iPhone zooming. Give the field 16px text.
    - Prefer wrapping, `max-width: 100%`, `min-width: 0` and `max-height: 100dvh` over a rule for one screen size.
-5. **Check again** with `--out <temporary folder>/after.png`, until there are no errors. Fixing one screen can break another, so always finish with all 15. Then look at the picture: the design must still look right, and the checker can miss things.
-6. **Tell the user** what was wrong, what you changed, and which warnings are left. Show both pictures.
+5. **Check again** with `--json --before <temporary folder>/before.json --out <temporary folder>/after.png`, until there are no errors. Fixing one screen can break another, so always finish with all 15. `comparison` in the JSON gives `fixed`, `new` and `left`; `new` must be empty of errors. Then look at the picture: the design must still look right, and the checker can miss things.
+6. **Tell the user** what was wrong, what you changed, and which warnings are left. Show `after.png`: it has every screen before and after, side by side.
 
 ## Good to know
 

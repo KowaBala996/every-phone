@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, SCREENS } from '../src/index.js';
-import { compare } from '../src/watch.js';
+import { compare } from '../src/compare.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (name) => readFileSync(path.join(root, `test/pages/${name}.html`), 'utf8');
@@ -46,8 +46,8 @@ test('--watch reports a fix, then a new problem, and ignores its own files', asy
 });
 
 test('the same problem with another number is not new', () => {
-  const p = (detail) => ({ rule: 'sideways-scroll', selector: 'main', detail });
-  assert.deepEqual(compare([p('82px wider')], [p('40px wider')]), { fixed: [], added: [] });
+  const p = (detail) => ({ rule: 'sideways-scroll', selector: 'main', detail, screens: ['a'] });
+  assert.deepEqual(compare([p('82px wider')], [p('40px wider')]), { fixed: [], added: [], left: [{ ...p('40px wider'), screens: ['a'], screensBefore: ['a'] }] });
 });
 
 test('the HTML report has no problems of its own and hides folders', async () => {
