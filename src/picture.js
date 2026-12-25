@@ -33,7 +33,12 @@ export async function drawPicture(browser, { url, results, problems, breaks }) {
     ${upright.length ? `<section>${upright.map(card).join('')}</section>` : ''}${sideways.length ? `<section>${sideways.map(card).join('')}</section>` : ''}
     ${breaks ? widthsPart(breaks) : ''}
     <footer>Checked with every-phone. A box marks the main problem on each screen.</footer>`;
-  const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, deviceScaleFactor: 1.5, javaScriptEnabled: false });
+  return drawSheet(browser, html);
+}
+
+/** Photographs a page of our own, as wide and as tall as it is. */
+export async function drawSheet(browser, html) {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.5, javaScriptEnabled: false });
   try {
     const page = await context.newPage();
     await page.setContent(html, { waitUntil: 'load' });

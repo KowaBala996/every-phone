@@ -25,11 +25,3 @@ export function watchFolder(folder, run, { ignore = [], quiet = 300 } = {}) {
   go(null);
   return () => { clearTimeout(timer); watcher.close(); };
 }
-
-const id = (p) => `${p.rule}|${p.selector}|${p.menu ?? ''}|${p.detail.replace(/[\d.]+/g, '#')}`;
-
-/** What is gone and what is new since the last check. */
-export function compare(before, after) {
-  const [a, b] = [new Set(before.map(id)), new Set(after.map(id))];
-  return { fixed: before.filter((p) => !b.has(id(p))), added: after.filter((p) => !a.has(id(p))) };
-}

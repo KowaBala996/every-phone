@@ -64,6 +64,25 @@ npx every-phone http://localhost:3000 --watch
 
 It checks again each time you save a file, and says what is fixed and what is new. Start it in your project's folder.
 
+## Before and after
+
+Save a check before you change the page, and compare when you are done:
+
+```bash
+npx every-phone http://localhost:3000 --save before.json
+npx every-phone http://localhost:3000 --before before.json
+```
+
+![The same page before and after a fix on 15 screens: 2 problems fixed, 0 new, 0 still there.](docs/before-after.png)
+
+`--before` also takes an address, so you can compare your live site with the version you are working on:
+
+```bash
+npx every-phone http://localhost:3000 --before https://example.com
+```
+
+Only screens that loaded both times are compared, so a page that did not load never counts as a fix. The saved file holds pictures of your page, so do not commit it if the page is private.
+
 ## Is this not what Playwright does?
 
 Playwright checks what you tell it to check. every-phone finds phone layout problems you did not know about, with no test to write. It uses Playwright inside to drive Chrome.
@@ -81,6 +100,8 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 | `--out <file>` | Where to save the picture (default `every-phone.png`) |
 | `--no-picture` | Do not save a picture |
 | `--report report.html` | Also save an HTML report: one file, to open or send |
+| `--save before.json` | Also save this check, to compare with later |
+| `--before <file or address>` | Say what is fixed and what is new since then, and show both in the picture |
 | `--watch` | Check again each time a file in this folder changes |
 | `--screens 320x568,667x375` | Check only these sizes |
 | `--tablets` | Also check six tablet screens |
@@ -101,6 +122,7 @@ It also accepts an HTML file: `npx every-phone page.html`. If Chrome is somewher
 - It uses Chrome. A real iPhone can still behave differently, so try important pages on one.
 - It opens up to four menus on each screen. It does not sign in, fill in forms or follow links.
 - While it opens menus it stops the page from sending anything but simple reads.
+- Content that changes by itself, such as adverts, can show up as fixed or new in a comparison.
 - It can be wrong. If it reports something that is fine, please open an issue with the address.
 
 ## Contributing
