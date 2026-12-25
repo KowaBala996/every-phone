@@ -17,6 +17,16 @@ export async function openPhone(browser, url, { width, height, tablet = false },
   }
 }
 
+/** Chrome on a busy computer now and then says it cannot take a picture. A moment later it can. */
+export async function photograph(target, options, tries = 3) {
+  for (let n = 1; ; n++) {
+    try { return await target.screenshot(options); } catch (error) {
+      if (n === tries) throw error;
+      await new Promise((done) => { setTimeout(done, 400 * n); });
+    }
+  }
+}
+
 /** Waits for late content, but never for long: some pages load things for ever. */
 async function settle(page) {
   await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
