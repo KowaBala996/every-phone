@@ -1,3 +1,4 @@
+import { photograph } from './phone.js';
 import { RULES } from './rules.js';
 import { esc, title } from './text.js';
 import { WIDTHS } from './widths.js';
@@ -36,7 +37,7 @@ export async function drawPicture(browser, { url, results, problems, breaks }) {
   try {
     const page = await context.newPage();
     await page.setContent(html, { waitUntil: 'load' });
-    return await page.locator('body').screenshot({ type: 'png' });
+    return await photograph(page.locator('body'), { type: 'png' });
   } finally {
     await context.close();
   }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, test } from 'node:test';
 import { check, SCREENS, TABLETS } from '../src/index.js';
+import { photograph } from '../src/phone.js';
 import { toRanges } from '../src/widths.js';
 
 const page = (name) => pathToFileURL(fileURLToPath(new URL(`./pages/${name}.html`, import.meta.url))).href;
@@ -29,6 +30,13 @@ describe('widths', { concurrency: 2 }, () => {
     assert.deepEqual(problems, []);
     assert.equal(screens.length, 6);
   });
+});
+
+test('a picture that fails once is taken again, and one that always fails is an error', async () => {
+  let calls = 0;
+  const flaky = { screenshot: async () => { calls++; if (calls === 1) throw new Error('Unable to capture screenshot'); return 'picture'; } };
+  assert.equal(await photograph(flaky, {}), 'picture');
+  await assert.rejects(photograph({ screenshot: async () => { throw new Error('broken'); } }, {}), /broken/);
 });
 
 test('a problem that stops and comes back makes two ranges', () => {

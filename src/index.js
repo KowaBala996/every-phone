@@ -3,7 +3,7 @@ import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
 import { RULES } from './rules.js';
-import { openPhone } from './phone.js';
+import { openPhone, photograph } from './phone.js';
 import { SCREENS, TABLETS } from './screens.js';
 import { findWidths, WIDTHS } from './widths.js';
 
@@ -47,7 +47,7 @@ async function checkScreen(browser, url, screen, { menus, timeout }) {
 
     const worst = sortFindings(findings)[0];
     if (worst) await page.evaluate(mark, { ref: worst.ref, W, H, level: RULES[worst.rule].level });
-    result.shot = await page.screenshot({ type: 'jpeg', quality: 80 });
+    result.shot = await photograph(page, { type: 'jpeg', quality: 80 });
     await page.evaluate(() => document.getElementById('__every-phone-mark')?.remove());
 
     if (menus) await openMenus(context, page, screen, result, worst);
@@ -106,7 +106,7 @@ async function openMenus(context, page, { width: W, height: H }, result, worstBe
       if (top && (!worst || RANK.indexOf(top.rule) < RANK.indexOf(worst.rule))) {
         worst = top;
         await page.evaluate(mark, { ref: top.ref, W, H, level: RULES[top.rule].level });
-        result.shot = await page.screenshot({ type: 'jpeg', quality: 80 });
+        result.shot = await photograph(page, { type: 'jpeg', quality: 80 });
         await page.evaluate(() => document.getElementById('__every-phone-mark')?.remove());
       }
       await handle.click({ timeout: 800 }).catch(() => page.keyboard.press('Escape'));
