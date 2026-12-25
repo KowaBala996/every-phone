@@ -1,10 +1,12 @@
-// Every page in test/pages has exactly one planted problem, except the clean ones (00, 15 and 17). A page must report its own
+// Every page in test/pages has exactly one planted problem, except the clean ones (00, 15, 17 and 23) and 24, which has two. A page must report its own
 // problem on the right screens, and nothing else.
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, test } from 'node:test';
+import { openBrowser } from '../src/browser.js';
 import { check, SCREENS } from '../src/index.js';
-import { tap } from '../src/phone.js';
+import { inspect } from '../src/inspect.js';
+import { openPhone, tap } from '../src/phone.js';
 
 const all = SCREENS.map((s) => `${s.width}x${s.height}`);
 const upTo = (width) => all.filter((s) => parseInt(s, 10) <= width);
@@ -27,6 +29,10 @@ const EXPECTED = {
   '15-menu-locks-page': {},
   '16-menu-under-bar': { covered: null },
   '17-menu-over-bar': {},
+  '21-low-contrast': { 'low-contrast': all },
+  '22-no-name': { 'no-name': upTo(600) },
+  '23-readable': {},
+  '24-menu-faint': { 'low-contrast': all, 'no-name': all },
 };
 
 describe('planted problems', { concurrency: 3 }, () => {
@@ -42,6 +48,34 @@ describe('planted problems', { concurrency: 3 }, () => {
       }
     });
   }
+});
+
+test('what is said about contrast and names', async () => {
+  const one = async (name) => (await check(pathToFileURL(fileURLToPath(new URL(`./pages/${name}.html`, import.meta.url))).href, { screens: SCREENS.slice(0, 1), picture: false })).problems.map(({ detail, level, menu }) => [detail, level, menu]);
+  // The numbers are those of the WCAG formula: 21:1 for black on white, 2.84:1 for #999 on white.
+  assert.deepEqual(await one('21-low-contrast'), [['"Picked this morning" is 2.8:1 and needs 4.5:1 (#999999 on #ffffff)', 'warning', undefined]]);
+  assert.deepEqual(await one('24-menu-faint'), [['"Green tea" is 2.3:1 and needs 4.5:1 (#aaaaaa on #ffffff)', 'warning', 'Menu'], ['a button with only a picture in it', 'warning', 'Menu']]);
+});
+
+test('contrast of see-through text, new colour formats and layers', async () => {
+  const body = '<p style="opacity:.4">Half gone</p><p style="color:oklch(0.75 0 0)">New format</p><div style="background:#000"><div style="background:rgba(255,255,255,.5)"><p style="color:#fff">On two layers</p></div></div><p style="color:#767676">Just enough</p><p style="color:#777">Just too little</p>';
+  const url = `data:text/html,${encodeURIComponent(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><style>p{font:16px sans-serif}</style><body>${body.replace('style="opacity:.4"', 'class="o"')}<style>.o{opacity:.4}</style>`)}`;
+  const { problems } = await check(url, { screens: SCREENS.slice(0, 1), picture: false });
+  // 128 is black under half of white, #aeaeae is what oklch(0.75 0 0) is in sRGB, and #999 is black at 40%.
+  assert.deepEqual(problems.map((p) => p.detail.replace(/ and needs 4.5:1/, '')).sort(), ['"Half gone" is 2.8:1 (#999999 on #ffffff)', '"Just too little" is 4.4:1 (#777777 on #ffffff)', '"New format" is 2.2:1 (#aeaeae on #ffffff)', '"On two layers" is 3.9:1 (#ffffff on #808080)']);
+});
+
+test('a bar at the bottom hides no text from the check, and the page is left as it was', async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `<p id="p${i}" style="color:#999">Line ${i}</p>`).join('');
+  const browser = await openBrowser();
+  try {
+    const { page } = await openPhone(browser, `data:text/html,${encodeURIComponent(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><body>${lines}<div style="position:fixed;left:0;right:0;bottom:0;height:300px;background:#000"></div>`)}`, { width: 390, height: 844 }, 30000);
+    const found = await page.evaluate(inspect, { W: 390, H: 844, phase: 'page' });
+    // The last lines can never come out from under the bar.
+    const seen = found.filter((f) => f.rule === 'low-contrast').map((f) => +f.selector.slice(2));
+    assert.ok(seen.length >= 18 && seen.every((n, i) => n === i), seen.join());
+    assert.deepEqual(await page.evaluate(() => [document.adoptedStyleSheets.length, window.scrollY]), [0, 0]);
+  } finally { await browser.close(); }
 });
 
 test('a slow menu button gets more time, and a covered one does not', async () => {

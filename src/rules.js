@@ -12,4 +12,6 @@ export const RULES = {
   'tap-small': { level: 'warning', title: 'A control is smaller than a comfortable tap (44 × 44)', fix: 'Make it at least 44 × 44 with padding or min-width and min-height.' },
   'home-bar': { level: 'warning', title: 'A control sits under the iPhone home bar', fix: 'Add padding-bottom: env(safe-area-inset-bottom) to the fixed bar.' },
   'small-text': { level: 'warning', title: 'Text is too small to read (under 12px)', fix: 'Use at least 12px, and 16px for body text.' },
+  'low-contrast': { level: 'warning', title: 'Text is hard to read on its background', fix: 'Make the text darker or the background lighter (the other way round on a dark page), until the contrast is 4.5:1, or 3:1 for large text.' },
+  'no-name': { level: 'warning', title: 'A control has no name, so a screen reader cannot say what it does', fix: 'Give a button or link words or an aria-label, and give a field a label. A label hidden with display: none on phones does not count.' },
 };

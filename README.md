@@ -34,6 +34,8 @@ You need Node 20 or later and Chrome or Edge. Everything runs on your computer: 
 | ! | A button is under the iPhone home bar |
 | ! | A button is smaller than 44 × 44 |
 | ! | Text is under 12px, or zoom is turned off |
+| ! | Text is hard to read on its background (WCAG contrast, 4.5:1, or 3:1 for large text) |
+| ! | A button, link or field has no name for a screen reader, for example when its word is hidden on phones |
 
 ✗ is an error. ! is a warning.
 
@@ -158,6 +160,7 @@ It also accepts an HTML file: `npx every-phone page.html`. If Chrome is somewher
 
 ## Limits
 
+- Contrast is measured on plain colours only. Text on a photo, a gradient or a blur is left out, because it cannot be sure. These two checks are not a full accessibility test; [axe](https://github.com/dequelabs/axe-core) looks at much more.
 - It uses Chrome, or WebKit with `--webkit`. A real iPhone can still behave differently, so try important pages on one.
 - It opens up to four menus on each screen. It does not sign in, fill in forms or follow links.
 - While it opens menus it stops the page from sending anything but simple reads.

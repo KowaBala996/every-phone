@@ -1,6 +1,6 @@
 ---
 name: every-phone
-description: Check a web page on 15 phone screens (iPhone SE to foldables, upright and sideways) and fix what is broken. Use when asked to make a page work on phones, check mobile or responsive layout, or after changing the look of a page. Finds sideways scrolling, buttons that are covered, cut off or out of reach, menus too tall for a sideways phone, overlapping text, small tap targets and iPhone zoom.
+description: Check a web page on 15 phone screens (iPhone SE to foldables, upright and sideways) and fix what is broken. Use when asked to make a page work on phones, check mobile or responsive layout, or after changing the look of a page. Finds sideways scrolling, buttons that are covered, cut off or out of reach, menus too tall for a sideways phone, overlapping text, small tap targets, iPhone zoom, text that is hard to read and buttons without a name.
 ---
 
 # every-phone
@@ -20,6 +20,8 @@ Check the page, fix the source, check again, and show a picture of before and af
    - Find the component or style that makes the element. `selector` is a hint from the finished page.
    - Do not add `overflow-x: hidden` to the page. It hides the problem and leaves buttons cut off.
    - Do not turn off zoom to stop the iPhone zooming. Give the field 16px text.
+   - For `low-contrast`, change the colour where it is defined (a variable or theme), and check where else it is used. If it is a brand colour, ask the user first.
+   - For `no-name`, add words that say what the control does ("Search", not "button"). On phones a label with `display: none` is gone for screen readers too: hide it visually instead, or add an `aria-label`.
    - Prefer wrapping, `max-width: 100%`, `min-width: 0` and `max-height: 100dvh` over a rule for one screen size.
 5. **Check again** with `--json --before <temporary folder>/before.json --out <temporary folder>/after.png`, until there are no errors. Fixing one screen can break another, so always finish with all 15. `comparison` in the JSON gives `fixed`, `new` and `left`; `new` must be empty of errors. Then look at the picture: the design must still look right, and the checker can miss things.
 6. **Tell the user** what was wrong, what you changed, and which warnings are left. Show `after.png`: it has every screen before and after, side by side.

@@ -1,5 +1,6 @@
 import { ENGINES } from './browser.js';
 import { byRank, group, sameNumbers, stateOf } from './group.js';
+import { RULES } from './rules.js';
 import { sizeOf } from './screens.js';
 
 // What makes a page too wide changes once the widest thing is fixed, but for the reader it is still one problem.
@@ -47,7 +48,9 @@ export function compareRuns(before, after) {
   const pairs = after.results.filter((s) => !s.error && old.has(sizeOf(s))).map((s) => ({ before: old.get(sizeOf(s)), after: s }));
   if (!pairs.length) throw new Error('There is nothing to compare: no screen was checked both before and after.');
   const menus = before.menus && after.menus;
-  const seen = (s) => (menus ? s : { ...s, findings: s.findings.filter((f) => !f.menu) });
+  // A saved check from an older version did not look for everything. What it could not see is not new.
+  const unseen = before.rules ? Object.keys(RULES).filter((rule) => !before.rules.includes(rule)) : [];
+  const seen = (s) => ({ ...s, findings: s.findings.filter((f) => (menus || !f.menu) && !unseen.includes(f.rule)) });
   for (const pair of pairs) { pair.before = seen(pair.before); pair.after = seen(pair.after); }
   const good = (when) => pairs.filter((p) => stateOf(p[when]) !== 'error').length;
   return {
@@ -55,6 +58,7 @@ export function compareRuns(before, after) {
     pairs,
     good: { before: good('before'), after: good('after') },
     skipped: after.results.length - pairs.length,
+    unseen,
     widths: before.breaks && after.breaks ? compareWidths(before.breaks, after.breaks) : null,
     page: before.page,
     date: before.date,
