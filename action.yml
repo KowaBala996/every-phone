@@ -9,6 +9,9 @@ inputs:
   url:
     description: The page to check. An address, or an HTML file in the repository.
     required: true
+  pages:
+    description: Other pages of the same site, for example "/shop /contact". For all of them, give "--all-pages" as an option.
+    default: ''
   options:
     description: Other options of the command, for example "--tablets --widths" or "--before https://example.com".
     default: ''
@@ -51,6 +54,7 @@ runs:
       shell: bash
       env:
         EVERY_PHONE_URL: ${{ inputs.url }}
+        EVERY_PHONE_PAGES: ${{ inputs.pages }}
         EVERY_PHONE_OPTIONS: ${{ inputs.options }}
         EVERY_PHONE_WAIT: ${{ inputs.wait }}
         EVERY_PHONE_NAME: ${{ inputs.name }}

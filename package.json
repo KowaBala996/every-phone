@@ -1,7 +1,7 @@
 {
   "name": "every-phone",
   "version": "0.10.0",
-  "description": "Check any web page on 15 phone screens with one command. Finds buttons that are covered, cut off or out of reach, and makes one picture of the result.",
+  "description": "Check any web page, or a whole site, on 15 phone screens with one command. Finds buttons that are covered, cut off or out of reach, and makes one picture of the result.",
   "type": "module",
   "bin": {
     "every-phone": "bin/every-phone.js"

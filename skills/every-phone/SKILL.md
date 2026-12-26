@@ -29,6 +29,8 @@ Check the page, fix the source, check again, and show a picture of before and af
 
 ## Good to know
 
+- For several pages, name them (`<address> /shop /contact`) or add `--all-pages`, which finds one page of each kind. `problems` then holds each problem once, with `pages`, the pages it is on; fix what is on many pages first. `pages` at the top gives the result of each page, and `found.like` the pages that were left out because they are built like another.
+- If `landed` is there, the site opened another page than the one you asked for. With `asks: true` that is a login. Do not log in yourself and never ask for a password: ask the user to run `npx every-phone <address> --login --session <file outside the project>` in their own terminal, then use `--session <that file>`. Never read, print or commit that file, and remind the user to delete it.
 - If the user wants something to send or keep, add `--report <temporary folder>/report.html`. Do not use `--watch`: it never ends.
 - If the user names tablets, add `--tablets`. For one kind of phone use `--apple`, `--samsung`, `--google`, `--android` or `--foldables` instead of the usual 15; `--all-devices` is for a last check. If a page breaks "sometimes" or in a resized window, add `--widths`: `widths` in the JSON then gives each problem with the exact range (`from`, `to`).
 - To go faster while fixing, use only the broken sizes: `--screens 320x568,667x375`. Finish with a full run.

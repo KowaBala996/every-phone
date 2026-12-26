@@ -51,6 +51,45 @@ Paste it at the end of your CSS, or put the same lines where the element gets it
 
 When it shows no CSS, the answer depends on your design, or nothing it tried was good enough. It never suggests `overflow-x: hidden` for the page, because that only hides the problem.
 
+## The whole site
+
+Name more pages after the first one, or let every-phone find them:
+
+```bash
+npx every-phone https://example.com /shop /contact
+npx every-phone https://example.com --all-pages
+```
+
+```text
+Found 20 pages. 103 others are built like one of them
+✗ /shop      1 error, 2 warnings
+✓ /contact   no problems
+```
+
+A problem that is on every page, for example in the header, is reported once, with the pages it is on. There is one picture, with each page on the screen where it looks worst, and one report. `--save` and `--before` work for many pages too.
+
+`--all-pages` follows the links of the site. Of a hundred product pages it checks one, because they are built the same. It stops at 20 pages; `--max-pages 50` changes that. It finds only what a link leads to: name other pages yourself.
+
+## Pages behind a login
+
+```bash
+npx every-phone https://example.com/account --login --all-pages
+```
+
+A window opens. Log in there yourself, then press Enter in the terminal. every-phone does not ask for your password and does not keep it; it uses the login that the site leaves in the browser, for this check only.
+
+To use the login again, keep it in a file:
+
+```bash
+npx every-phone https://example.com/account --login --session login.json
+npx every-phone https://example.com/account --session login.json
+```
+
+- **The file is as good as your password.** Do not share it, add it to `.gitignore`, and delete it when you are done.
+- **Use a test account on a test site.** The picture and the report show what that account can see.
+- With `--all-pages` it leaves out links that say things like "log out", "delete", "cancel" or "add to cart", in a few languages. It cannot know every such link, so do not use it with an account that can change something important by opening a link.
+- Some sites, Google among them, may refuse to log in to a browser that is driven by a program.
+
 ## The screens
 
 Without options: ten upright, from 320 px (the first iPhone SE) to an open foldable, and five sideways, where menus usually break. That takes a few seconds and is enough for daily work.
@@ -170,6 +209,7 @@ jobs:
 | Input | |
 |---|---|
 | `url` | The page to check: an address, or an HTML file in the repository |
+| `pages` | Other pages of the same site, for example `/shop /contact`. For all of them, add `--all-pages` to `options` |
 | `comment` | `true` writes the result as one comment in the pull request, and updates it after each push. A pull request from a fork has no right to do that; there the summary has the same text |
 | `options` | Other options of the command, for example `--tablets --before https://example.com` |
 | `wait` | How many seconds to wait until the address answers (default 60) |
@@ -195,6 +235,10 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 | `--save before.json` | Also save this check, to compare with later |
 | `--before <file or address>` | Say what is fixed and what is new since then, and show both in the picture |
 | `--watch` | Check again each time a file in this folder changes |
+| `--all-pages` | Follow the links of the site, and check one page of each kind |
+| `--max-pages 50` | How many pages `--all-pages` checks at most (default 20) |
+| `--login` | Open a window to log in first |
+| `--session login.json` | With `--login`, keep the login in this file. Without it, use the file |
 | `--screens 320x568,667x375` | Check only these sizes |
 | `--tablets` | Also check 20 tablet screens |
 | `--apple`, `--samsung`, `--google`, `--android`, `--foldables` | Check only these phones, upright and sideways |
@@ -218,7 +262,8 @@ See also [In every pull request](#in-every-pull-request). It also accepts an HTM
 - Contrast is measured on plain colours only. Text on a photo, a gradient or a blur is left out, because it cannot be sure. These two checks are not a full accessibility test; [axe](https://github.com/dequelabs/axe-core) looks at much more.
 - It uses Chrome, or WebKit with `--webkit`. A real iPhone can still behave differently, so try important pages on one.
 - On each screen it opens up to four menus and dropdowns, three tabs and three dialogs. It only taps a button that says what it opens, with `aria-expanded`, `aria-haspopup`, `role="tab"`, `popovertarget`, `command="show-modal"` or Bootstrap's `data-bs-toggle`. Any other button could be "Delete", so it is left alone.
-- It does not sign in, fill in forms or follow links.
+- It does not fill in forms, so a page that comes after one, such as "Thank you for your order", has to be named. It follows links only with `--all-pages`.
+- `--all-pages` looks at links, not at buttons that a script turns into links.
 - While it opens things it stops the page from sending anything but simple reads.
 - Content that changes by itself, such as adverts, can show up as fixed or new in a comparison.
 - It can be wrong. If it reports something that is fine, please open an issue with the address.

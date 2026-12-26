@@ -9,8 +9,8 @@ import { toUrl } from '../src/address.js';
 import { title } from '../src/text.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { EVERY_PHONE_URL = '', EVERY_PHONE_OPTIONS = '', EVERY_PHONE_WAIT = '60', EVERY_PHONE_NAME = '' } = process.env;
-const OURS = ['--out', '--no-picture', '--report', '--json', '--watch', '--install-webkit', '--help', '--version'];
+const { EVERY_PHONE_URL = '', EVERY_PHONE_PAGES = '', EVERY_PHONE_OPTIONS = '', EVERY_PHONE_WAIT = '60', EVERY_PHONE_NAME = '' } = process.env;
+const OURS = ['--out', '--no-picture', '--report', '--json', '--watch', '--install-webkit', '--login', '--help', '--version'];
 
 const dir = mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'every-phone-'));
 const result = { name: 'every-phone', url: EVERY_PHONE_URL.trim(), code: 2, data: null, message: '' };
@@ -29,7 +29,7 @@ try {
 
   const [picture, report] = ['png', 'html'].map((kind) => path.join(dir, `${result.name}.${kind}`));
   console.log(`Checking ${title(url)}`);
-  const run = spawnSync(process.execPath, [path.join(root, 'bin/every-phone.js'), '--json', '--out', picture, '--report', report, ...options, '--', result.url], { encoding: 'utf8', maxBuffer: 1e9 });
+  const run = spawnSync(process.execPath, [path.join(root, 'bin/every-phone.js'), '--json', '--out', picture, '--report', report, ...options, '--', result.url, ...EVERY_PHONE_PAGES.split(/\s+/).filter(Boolean)], { encoding: 'utf8', maxBuffer: 1e9 });
   if (run.error) throw run.error;
   if (!run.stdout.trim()) throw new Error(run.stderr.trim().split('\n')[0] || 'every-phone stopped without a result.');
   result.data = JSON.parse(run.stdout);
