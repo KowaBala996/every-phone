@@ -20,9 +20,9 @@ export async function inspect({ W, H, phase }) {
     }
     return parts.join(' > ');
   };
-  const add = (rule, el, detail) => {
+  const add = (rule, el, detail, hint) => { // the hint is for suggest()
     refs.push(el);
-    found.push({ rule, detail, selector: el ? path(el) : '', ref: refs.length - 1 });
+    found.push({ rule, detail, selector: el ? path(el) : '', ref: refs.length - 1, ...(hint && { hint }) });
   };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
@@ -160,7 +160,7 @@ export async function inspect({ W, H, phase }) {
       const startBox = box?.scrollTop;
       let bar = null;
       let free = false;
-      const centre = startY + el.getBoundingClientRect().top - H / 2;
+      const centre = window.scrollY + el.getBoundingClientRect().top - H / 2; // the control before this one has moved the page
       for (const y of new Set([startY, 0, maxPage, Math.min(maxPage, Math.max(0, centre))])) {
         go(y);
         const r = el.getBoundingClientRect();
@@ -202,7 +202,7 @@ export async function inspect({ W, H, phase }) {
         bar = over;
         if (!bar) break;
       }
-      if (bar) add('covered', el, `"${label(el)}" is under "${label(bar)}"`);
+      if (bar) add('covered', el, `"${label(el)}" is under "${label(bar)}"`, { by: refs.push(bar) - 1 });
     }
     go(startY);
   }
@@ -239,21 +239,28 @@ export async function inspect({ W, H, phase }) {
         if (around.length > words(el.innerText).length + 3 || up(el, (p) => /^(P|SUP|SUB)$/.test(p.tagName))) continue; // a link inside a sentence
       }
       // Measure what a finger can hit, which may be larger than the box: labels, padding on ::after and so on.
-      if (phase !== 'menu' && (r.bottom < 0 || r.top > H)) { go(window.scrollY + r.top - H / 2); r = el.getBoundingClientRect(); }
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
+      // The edge of the screen or a fixed bar may cut that area off here, but not a little higher or lower.
       const mine = (x, y) => {
         const hit = document.elementFromPoint(x, y);
         return !!hit && (el.contains(hit) || [...(el.labels ?? [])].some((l) => l.contains(hit)));
       };
-      const reach = (dx, dy) => { let n = 0; while (n < 22 && mine(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
       let w = r.width;
       let h = r.height;
-      if (phase === 'menu' && !mine(cx, cy)) continue; // scrolling to it could close what was opened
-      if (mine(cx, cy)) {
+      let hit = false;
+      for (const part of phase === 'menu' ? [null] : [null, 0.5, 0.3]) { // scrolling could close what was opened
+        if (part !== null) { go(window.scrollY + r.top - H * part); r = el.getBoundingClientRect(); }
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        if (!mine(cx, cy)) continue;
+        hit = true;
+        const reach = (dx, dy) => { let n = 0; while (n < 22 && mine(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
+        const [above, below] = [reach(0, -1), reach(0, 1)];
         w = Math.max(w, reach(-1, 0) + reach(1, 0) + 1);
-        h = Math.max(h, reach(0, -1) + reach(0, 1) + 1);
+        h = Math.max(h, above + below + 1);
+        if (phase === 'menu' && (cy - above <= 1 || cy + below >= H - 1)) h = Math.max(h, 2 * Math.max(above, below) + 1); // half of it is off the screen
+        if (w >= 44 && h >= 44) break;
       }
+      if (phase === 'menu' && !hit) continue;
       w = Math.round(w);
       h = Math.round(h);
       if (w >= 44 && h >= 44) continue;
@@ -346,6 +353,18 @@ export async function inspect({ W, H, phase }) {
     const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
     const hex = (rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
 
+    /** The colour closest to this one, darker or lighter, that is easy enough to read on all of these backgrounds. */
+    const nearest = (text, backs, need) => {
+      // White words on a coloured button would have to turn black: there the background should change, and that is a choice.
+      for (let part = 0.01; part <= 0.6; part += 0.01) {
+        for (const end of light(backs[0]) > 0.18 ? [0, 255] : [255, 0]) {
+          const mixed = text.map((c) => Math.round(c + (end - c) * part));
+          if (backs.every((back) => ratio(mixed, back) >= need)) return hex(mixed);
+        }
+      }
+      return null;
+    };
+
     const moving = new Set(document.getAnimations?.().filter((a) => a.playState === 'running' || a.playState === 'paused').map((a) => a.effect?.target));
     const looks = new Map();
     const look = (el) => { // what an element paints behind the text, looked up once
@@ -431,7 +450,7 @@ export async function inspect({ W, H, phase }) {
         const same = `${path(el)}|${hex(best.text)}|${hex(best.back)}`;
         if (done.has(same)) continue;
         done.add(same);
-        add('low-contrast', el, `"${words(node.data)}" is ${Math.floor(best.ratio * 10) / 10}:1 and needs ${need}:1 (${hex(best.text)} on ${hex(best.back)})`);
+        add('low-contrast', el, `"${words(node.data)}" is ${Math.floor(best.ratio * 10) / 10}:1 and needs ${need}:1 (${hex(best.text)} on ${hex(best.back)})`, { color: dim(el) === 1 ? nearest(best.text, spots.map((spot) => spot.back), need) : null });
       }
     } finally { document.adoptedStyleSheets = sheets; if (phase !== 'menu') go(startY); }
   }

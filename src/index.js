@@ -6,7 +6,7 @@ import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
 import { RULES } from './rules.js';
-import { OPENS, openAll, sortFindings } from './open.js';
+import { addCode, OPENS, openAll, sortFindings } from './open.js';
 import { isWebkit, openPhone, photograph } from './phone.js';
 import { DEVICES, SCREENS, TABLETS } from './screens.js';
 import { pack, unpack } from './saved.js';
@@ -67,6 +67,9 @@ async function checkScreen(browser, url, screen, { menus, timeout }) {
     result.shot = await photograph(page, { type: 'jpeg', quality: 80 });
     await page.evaluate(() => document.getElementById('__every-phone-mark')?.remove());
 
+    // After the picture, because trying things on the page could change it.
+    await addCode(page, screen, findings.filter((f) => f.rule !== 'home-bar'), { phase: 'page' });
+
     if (menus) await openAll(page, screen, result, worst);
   } catch (error) {
     result.error = explain(String(error?.message ?? error).split('\n')[0]);
@@ -93,7 +96,7 @@ async function homeBar(context, page, { width: W, height: H, tablet }) {
     session = await context.newCDPSession(page);
     await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: upright ? 59 : 0, bottom: bar, left: upright ? 0 : 59, right: upright ? 0 : 59 } });
     await page.waitForTimeout(80);
-    return await page.evaluate(inspectHomeBar, { H, bar });
+    return await addCode(page, { width: W, height: H }, await page.evaluate(inspectHomeBar, { H, bar }), { phase: 'page', bar });
   } catch {
     return []; // an older browser that cannot pretend to have a notch
   } finally {

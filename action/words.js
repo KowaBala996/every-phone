@@ -1,5 +1,6 @@
 // The result as text for GitHub. The words of the checked page go into it, so they are always shown as code:
 // that way they cannot become a link, a picture, a mention or a part of the layout.
+import { cssFor } from '../src/group.js';
 import { title } from '../src/text.js';
 
 const LIMIT = 60000; // GitHub refuses a comment of more than 65,536 characters
@@ -45,8 +46,16 @@ function rules(problems, total) {
       ...list.slice(0, SHOWN).map((p) => `- ${[code(p.detail), p.menu && `when ${code(p.menu)} is open`, code(p.selector)].filter(Boolean).join(' ')} on ${p.screens.length === total ? 'every screen' : p.screens.join(', ')}`),
       ...(list.length > SHOWN ? [`- and ${list.length - SHOWN} more`] : []),
       '', `Fix: ${list[0].fix.replace(/</g, '&lt;')}`, '',
+      ...block(cssFor(list)),
     ];
   });
+}
+
+/** The CSS as a block of code. The fence is longer than any row of backticks inside it. */
+function block(css) {
+  if (!css) return [];
+  const fence = '`'.repeat(Math.max(3, ...(css.match(/`+/g) ?? []).map((run) => run.length + 1)));
+  return ['This CSS put it right when it was tried on the page:', '', `${fence}css`, css, fence, ''];
 }
 
 /** One line in the log that GitHub shows next to the job. */
