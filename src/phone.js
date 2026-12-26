@@ -10,10 +10,11 @@ function agent(browser, tablet) {
   return `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version.split('.')[0]}.0.0.0 ${tablet ? '' : 'Mobile '}Safari/537.36`;
 }
 
-/** Opens the page in a browser window that behaves like a phone (or a tablet) of this size. */
-export async function openPhone(browser, url, { width, height, tablet = false }, timeout) {
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', userAgent: agent(browser, tablet) });
+/** Opens the page in a browser window that behaves like a phone (or a tablet) of this size. `session` is what logIn() returned. */
+export async function openPhone(browser, url, { width, height, tablet = false }, timeout, session) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, serviceWorkers: 'block', userAgent: agent(browser, tablet), ...(session && { storageState: session.state }) });
   try {
+    if (session && Object.keys(session.storage).length) await context.addInitScript((all) => { for (const [key, value] of Object.entries(all[window.location.origin] ?? {})) if (window.sessionStorage.getItem(key) === null) window.sessionStorage.setItem(key, value); }, session.storage);
     const page = await context.newPage();
     page.on('dialog', (dialog) => dialog.dismiss().catch(() => {}));
     const response = await page.goto(url, { waitUntil: 'load', timeout });

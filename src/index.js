@@ -20,7 +20,7 @@ const AT_ONCE = 4;
  * `engine` is "chrome" or "webkit". A `browser` that is already open is used as it is.
  * With `before` (the `run` of an earlier check, or what unpack() returns) it also says what changed, and the picture shows both.
  */
-export async function check(url, { screens = SCREENS, menus = true, widths = false, report = false, picture = true, before = null, timeout = 30000, engine = 'chrome', onScreen = () => {}, browser: shared } = {}) {
+export async function check(url, { screens = SCREENS, menus = true, widths = false, report = false, picture = true, before = null, timeout = 30000, engine = 'chrome', session, onScreen = () => {}, browser: shared } = {}) {
   const browser = shared ?? await openBrowser(engine);
   const used = isWebkit(browser) ? 'webkit' : 'chrome';
   try {
@@ -29,35 +29,37 @@ export async function check(url, { screens = SCREENS, menus = true, widths = fal
     await Promise.all(Array.from({ length: Math.min(AT_ONCE, screens.length) }, async () => {
       while (next < screens.length) {
         const i = next++;
-        results[i] = await checkScreen(browser, url, screens[i], { menus, timeout });
+        results[i] = await checkScreen(browser, url, screens[i], { menus, timeout, session });
         onScreen(results[i]);
       }
     }));
     const problems = group(results);
     // With no viewport tag a phone does not follow the width, so there is nothing to find.
-    const breaks = widths && results.some((r) => !r.error) && !problems.some((p) => p.rule === 'no-viewport') ? await findWidths(browser, url, { timeout }) : null;
+    const breaks = widths && results.some((r) => !r.error) && !problems.some((p) => p.rule === 'no-viewport') ? await findWidths(browser, url, { timeout, session }) : null;
     const run = { url, engine: used, page: title(url), date: new Date(), menus, opens: OPENS, results, breaks };
     const comparison = before && compareRuns(before, run);
     const drawn = picture ? await draw(browser, (artist) => (comparison ? drawComparison(artist, { url, comparison, engine: ENGINES[used] }) : drawPicture(artist, { url, results, problems, breaks, engine: ENGINES[used] }))) : null;
-    return { url, engine: used, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison, engine: ENGINES[used] }) }) };
+    const landed = sameEnd(results);
+    return { url, engine: used, ...(landed && { landed }), screens: results.map(({ shot, landed: _, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison, engine: ENGINES[used] }) }) };
   } finally {
     if (!shared) await browser.close();
   }
 }
 
 /** The sheet is drawn in Chrome when it is there, because small text in WebKit's pictures is rough on Windows. */
-async function draw(browser, sheet) {
+export async function draw(browser, sheet) {
   const artist = isWebkit(browser) ? await openBrowser().catch(() => null) : null;
   try { return await sheet(artist ?? browser); } finally { await artist?.close(); }
 }
 
-async function checkScreen(browser, url, screen, { menus, timeout }) {
+async function checkScreen(browser, url, screen, { menus, timeout, session }) {
   const { width: W, height: H } = screen;
   const result = { ...screen, findings: [], error: null, shot: null };
   let context;
   try {
     let page;
-    ({ context, page } = await openPhone(browser, url, screen, timeout));
+    ({ context, page } = await openPhone(browser, url, screen, timeout, session));
+    result.landed = await elsewhere(page, url);
     const findings = await page.evaluate(inspect, { W, H, phase: 'page' });
     findings.push(...await homeBar(context, page, screen));
     result.findings = findings;
@@ -77,6 +79,19 @@ async function checkScreen(browser, url, screen, { menus, timeout }) {
     await context?.close();
   }
   return result;
+}
+
+/** Where the site sent the visitor instead, and whether that page asks for a password: { url, asks }. */
+async function elsewhere(page, asked) {
+  const [from, to] = [asked, page.url()].map((u) => { const url = new URL(u); return url.origin.replace(/^https?:\/\/(?:www\.)?/, '') + url.pathname.replace(/\/+$/, ''); });
+  if (from === to) return null;
+  return { url: page.url(), asks: await page.evaluate(() => !!document.querySelector('input[type=password]')).catch(() => false) };
+}
+
+/** The same other page on every screen, or nothing. */
+function sameEnd(results) {
+  const ends = results.filter((r) => !r.error).map((r) => r.landed);
+  return ends.length && ends.every((e) => e && e.url === ends[0].url) ? { url: title(ends[0].url), asks: ends[0].asks } : null;
 }
 
 /** Says the usual loading failures in plain words. */
@@ -105,4 +120,7 @@ async function homeBar(context, page, { width: W, height: H, tablet }) {
   }
 }
 
+export { findPages } from './discover.js';
+export { logIn } from './login.js';
+export { checkPages } from './pages.js';
 export { DEVICES, pack, unpack, RULES, SCREENS, TABLETS, WIDTHS };
