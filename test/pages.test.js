@@ -1,4 +1,4 @@
-// Every page in test/pages has exactly one planted problem, except the clean ones (00, 15, 17, 23 and 28) and 24, which has two. A page must report its own
+// Every page in test/pages has exactly one planted problem, except the clean ones (00, 15, 17, 23, 28, 29 and 30) and 24, which has two. A page must report its own
 // problem on the right screens, and nothing else.
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -37,6 +37,8 @@ const EXPECTED = {
   '26-dialog-field': { 'input-zoom': all },
   '27-tab-wide': { 'sideways-scroll': upTo(516) },
   '28-dialog-good': {},
+  '29-tap-area': {},
+  '30-menu-long': {},
 };
 
 describe('planted problems', { concurrency: 3 }, () => {
