@@ -1,5 +1,5 @@
 import { spread, verdict } from './comparison.js';
-import { stateOf } from './group.js';
+import { cssFor, stateOf } from './group.js';
 import { RULES } from './rules.js';
 import { esc, title } from './text.js';
 
@@ -11,7 +11,8 @@ export function drawReport({ url, results, problems, breaks, comparison, engine 
   const blocks = [...new Set(problems.map((p) => p.rule))].map((rule) => {
     const list = problems.filter((p) => p.rule === rule);
     const item = (p) => `<li><p>${esc(p.detail || 'The page')}${p.menu ? `, when "${esc(p.menu)}" is open` : ''}</p>${p.selector ? `<code>${esc(p.selector)}</code>` : ''}<small>${p.screens.length === results.length ? 'On every screen' : esc(p.screens.map((s) => s.replace('x', '\u00a0×\u00a0')).join(', '))}</small></li>`;
-    return `<section class="${list[0].level}"><h3>${esc(list[0].title)}</h3><p class="fix"><b>Fix:</b> ${esc(list[0].fix)}</p><ul>${list.slice(0, 5).map(item).join('')}</ul>${list.length > 5 ? `<details><summary>${list.length - 5} more</summary><ul>${list.slice(5).map(item).join('')}</ul></details>` : ''}</section>`;
+    const css = cssFor(list, 12, 12);
+    return `<section class="${list[0].level}"><h3>${esc(list[0].title)}</h3><p class="fix"><b>Fix:</b> ${esc(list[0].fix)}</p>${css ? `<p class="fix">This CSS put it right when it was tried on the page:</p><pre>${esc(css)}</pre>` : ''}<ul>${list.slice(0, 5).map(item).join('')}</ul>${list.length > 5 ? `<details><summary>${list.length - 5} more</summary><ul>${list.slice(5).map(item).join('')}</ul></details>` : ''}</section>`;
   }).join('');
   const screen = (s) => {
     const rules = Object.keys(RULES).filter((r) => s.findings.some((f) => f.rule === r));
@@ -34,6 +35,7 @@ h1{margin:0;font-size:clamp(24px,6vw,36px);line-height:1.2;overflow-wrap:anywher
 .sum{margin-top:8px;color:var(--soft)}.sum b{color:var(--text)}small{display:block;color:var(--soft);font-size:14px}
 section{margin-bottom:14px;padding:16px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--error);border-radius:10px}section.warning{border-left-color:var(--warning)}section.ok{border-left-color:var(--ok)}
 .fix{margin-top:6px}ul{margin:12px 0 0;padding:0;list-style:none}li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}code{display:block;color:var(--soft);font:14px/1.45 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+pre{margin:8px 0 0;padding:12px;background:var(--bg);border-radius:8px;font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600}.widths{margin:0;padding:4px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px}.widths li:first-child{border-top:0}
 .screens{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:24px 20px;align-items:start}figure{margin:0;min-width:0}img{display:block;max-width:100%;width:auto;height:auto;max-height:460px;border:3px solid var(--ok);border-radius:10px;background:#fff}
 .error img{border-color:var(--error)}.warning img{border-color:var(--warning)}figcaption{margin-top:8px}.ok b{color:var(--ok)}.error figcaption b{color:var(--error)}.warning figcaption b{color:var(--warning)}

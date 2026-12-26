@@ -15,9 +15,10 @@ Check the page, fix the source, check again, and show a picture of before and af
    npx every-phone <address> --json --out <temporary folder>/before.png --save <temporary folder>/before.json
    ```
    Keep these files out of the project, so they are not committed by accident. Exit code 0 means no errors, 1 means errors were found, 2 means the page could not be checked.
-3. **Read `problems`.** Each one has `rule`, `level`, `detail`, `selector`, `menu` (the menu, tab or dialog that was open, if any; `kind` says which), `screens` and `fix`. Fix every `error`. Fix a `warning` when it is simple and keeps the design; otherwise tell the user about it.
+3. **Read `problems`.** Each one has `rule`, `level`, `detail`, `selector`, `menu` (the menu, tab or dialog that was open, if any; `kind` says which), `screens`, `fix` and sometimes `code`. Fix every `error`. Fix a `warning` when it is simple and keeps the design; otherwise tell the user about it.
 4. **Fix the source, not the symptom.**
    - Find the component or style that makes the element. `selector` is a hint from the finished page.
+   - `code` is CSS that put the problem right when it was tried on the page: `selector`, `css`, the `screens` where it worked, and `not`, where it did not. Use the lines of `css` in the project's own way (its component, its Tailwind classes, its variables) instead of pasting the rule with its selector. When the real cause is higher up, fix that instead.
    - Do not add `overflow-x: hidden` to the page. It hides the problem and leaves buttons cut off.
    - Do not turn off zoom to stop the iPhone zooming. Give the field 16px text.
    - For `low-contrast`, change the colour where it is defined (a variable or theme), and check where else it is used. If it is a brand colour, ask the user first.

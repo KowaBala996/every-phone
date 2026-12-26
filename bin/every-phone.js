@@ -6,6 +6,7 @@ import { toUrl } from '../src/address.js';
 import { installWebkit, openBrowser } from '../src/browser.js';
 import { compare } from '../src/compare.js';
 import { spread } from '../src/comparison.js';
+import { cssFor } from '../src/group.js';
 import { check, pack, RULES, unpack, WIDTHS } from '../src/index.js';
 import { chooseScreens, DEVICES, GROUPS, SCREENS, screensOf, TABLETS } from '../src/screens.js';
 import { watchFolder } from '../src/watch.js';
@@ -130,7 +131,9 @@ function print(data, failed, total) {
     console.log(`${list[0].level === 'error' ? '✗' : '!'} ${list[0].title}`);
     for (const p of list.slice(0, 4)) console.log(`    ${p.detail}${p.menu ? `, when "${p.menu}" is open` : ''}${p.selector ? `  ${p.selector}` : ''}\n      on ${p.screens.length === total ? 'every screen' : p.screens.join(', ')}`);
     if (list.length > 4) console.log(`    and ${list.length - 4} more (use --json to see all)`);
-    console.log(`    Fix: ${list[0].fix}\n`);
+    console.log(`    Fix: ${list[0].fix}`);
+    const css = cssFor(list);
+    console.log(css ? `    This CSS put it right when it was tried on the page:\n${css.replace(/^/gm, '      ')}\n` : '');
   }
   if (widths?.length) {
     console.log('↔ Widths at which the page breaks');

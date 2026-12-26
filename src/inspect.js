@@ -20,9 +20,9 @@ export async function inspect({ W, H, phase }) {
     }
     return parts.join(' > ');
   };
-  const add = (rule, el, detail) => {
+  const add = (rule, el, detail, hint) => { // the hint is for suggest()
     refs.push(el);
-    found.push({ rule, detail, selector: el ? path(el) : '', ref: refs.length - 1 });
+    found.push({ rule, detail, selector: el ? path(el) : '', ref: refs.length - 1, ...(hint && { hint }) });
   };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
@@ -202,7 +202,7 @@ export async function inspect({ W, H, phase }) {
         bar = over;
         if (!bar) break;
       }
-      if (bar) add('covered', el, `"${label(el)}" is under "${label(bar)}"`);
+      if (bar) add('covered', el, `"${label(el)}" is under "${label(bar)}"`, { by: refs.push(bar) - 1 });
     }
     go(startY);
   }
@@ -353,6 +353,18 @@ export async function inspect({ W, H, phase }) {
     const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
     const hex = (rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
 
+    /** The colour closest to this one, darker or lighter, that is easy enough to read on all of these backgrounds. */
+    const nearest = (text, backs, need) => {
+      // White words on a coloured button would have to turn black: there the background should change, and that is a choice.
+      for (let part = 0.01; part <= 0.6; part += 0.01) {
+        for (const end of light(backs[0]) > 0.18 ? [0, 255] : [255, 0]) {
+          const mixed = text.map((c) => Math.round(c + (end - c) * part));
+          if (backs.every((back) => ratio(mixed, back) >= need)) return hex(mixed);
+        }
+      }
+      return null;
+    };
+
     const moving = new Set(document.getAnimations?.().filter((a) => a.playState === 'running' || a.playState === 'paused').map((a) => a.effect?.target));
     const looks = new Map();
     const look = (el) => { // what an element paints behind the text, looked up once
@@ -438,7 +450,7 @@ export async function inspect({ W, H, phase }) {
         const same = `${path(el)}|${hex(best.text)}|${hex(best.back)}`;
         if (done.has(same)) continue;
         done.add(same);
-        add('low-contrast', el, `"${words(node.data)}" is ${Math.floor(best.ratio * 10) / 10}:1 and needs ${need}:1 (${hex(best.text)} on ${hex(best.back)})`);
+        add('low-contrast', el, `"${words(node.data)}" is ${Math.floor(best.ratio * 10) / 10}:1 and needs ${need}:1 (${hex(best.text)} on ${hex(best.back)})`, { color: dim(el) === 1 ? nearest(best.text, spots.map((spot) => spot.back), need) : null });
       }
     } finally { document.adoptedStyleSheets = sheets; if (phase !== 'menu') go(startY); }
   }

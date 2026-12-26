@@ -1,9 +1,19 @@
 import { inspect, mark } from './inspect.js';
 import { photograph, tap } from './phone.js';
 import { RULES } from './rules.js';
+import { suggest } from './suggest.js';
 
 const RANK = Object.keys(RULES);
 export const sortFindings = (list) => [...list].sort((a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule));
+
+/** Gives each finding the CSS that put it right when it was tried on the page, if there is any: finding.code = { selector, css }. */
+export async function addCode(page, { width: W, height: H }, findings, { phase, bar }) {
+  const items = findings.map(({ rule, ref, hint }, i) => ({ i, rule, ref, hint }));
+  // A check without a suggestion is still a good check.
+  for (const { i, late, ...code } of items.length ? await page.evaluate(suggest, { W, H, items, phase, bar }).catch(() => []) : []) findings[i][late ? 'late' : 'code'] = late ?? code;
+  for (const finding of findings) delete finding.hint;
+  return findings;
+}
 
 // Only buttons that say themselves what they open are tapped. Any other button could be "Delete" or "Buy".
 // Dialogs come last, because one that does not close again stands in front of everything else.
@@ -70,6 +80,7 @@ export async function openAll(page, { width: W, height: H }, result, worstBefore
         result.shot = await photograph(page, { type: 'jpeg', quality: 80 });
         await page.evaluate(() => document.getElementById('__every-phone-mark')?.remove());
       }
+      await addCode(page, { width: W, height: H }, extra, { phase: 'menu' });
       if (kind === 'menu') await tap(handle, 800).catch(() => page.keyboard.press('Escape'));
       if (kind === 'dialog' && !await closeDialog(page)) break;
       await page.waitForTimeout(150);

@@ -14,6 +14,10 @@ npx every-phone https://example.com
       on every screen
     Fix: Leave room for the bar, for example padding at the bottom of the page equal to its height.
     An open menu can go above the bar instead, with a higher z-index.
+    This CSS put it right when it was tried on the page:
+      body {
+        padding-bottom: 84px;
+      }
 ```
 
 You need Node 20 or later and Chrome or Edge. Everything runs on your computer: no account, no key, nothing is uploaded.
@@ -38,6 +42,14 @@ You need Node 20 or later and Chrome or Edge. Everything runs on your computer: 
 | ! | A button, link or field has no name for a screen reader, for example when its word is hidden on phones |
 
 ✗ is an error. ! is a warning.
+
+## CSS you can paste
+
+Where it can, every-phone gives you the CSS for your own element, not only advice. It tries each rule on the page first, on the screens with the problem, and shows it only when the problem went away and the page did not get wider. A rule that did not help on one of those screens says so.
+
+Paste it at the end of your CSS, or put the same lines where the element gets its style. Then look at the page: the rule works, but only you can say whether it still looks right. With Tailwind, or class names made by a build tool, use the lines and leave the selector.
+
+When it shows no CSS, the answer depends on your design, or nothing it tried was good enough. It never suggests `overflow-x: hidden` for the page, because that only hides the problem.
 
 ## The screens
 
