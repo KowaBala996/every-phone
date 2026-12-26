@@ -6,15 +6,14 @@ import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
 import { RULES } from './rules.js';
-import { isWebkit, openPhone, photograph, tap } from './phone.js';
+import { OPENS, openAll, sortFindings } from './open.js';
+import { isWebkit, openPhone, photograph } from './phone.js';
 import { DEVICES, SCREENS, TABLETS } from './screens.js';
 import { pack, unpack } from './saved.js';
 import { title } from './text.js';
 import { findWidths, WIDTHS } from './widths.js';
 
 const AT_ONCE = 4;
-const MENUS = 4;
-const RANK = Object.keys(RULES);
 
 /**
  * Checks one page on every screen. Returns the findings, grouped, and one picture (PNG).
@@ -37,7 +36,7 @@ export async function check(url, { screens = SCREENS, menus = true, widths = fal
     const problems = group(results);
     // With no viewport tag a phone does not follow the width, so there is nothing to find.
     const breaks = widths && results.some((r) => !r.error) && !problems.some((p) => p.rule === 'no-viewport') ? await findWidths(browser, url, { timeout }) : null;
-    const run = { url, engine: used, page: title(url), date: new Date(), menus, results, breaks };
+    const run = { url, engine: used, page: title(url), date: new Date(), menus, opens: OPENS, results, breaks };
     const comparison = before && compareRuns(before, run);
     const drawn = picture ? await draw(browser, (artist) => (comparison ? drawComparison(artist, { url, comparison, engine: ENGINES[used] }) : drawPicture(artist, { url, results, problems, breaks, engine: ENGINES[used] }))) : null;
     return { url, engine: used, screens: results.map(({ shot, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison, engine: ENGINES[used] }) }) };
@@ -68,7 +67,7 @@ async function checkScreen(browser, url, screen, { menus, timeout }) {
     result.shot = await photograph(page, { type: 'jpeg', quality: 80 });
     await page.evaluate(() => document.getElementById('__every-phone-mark')?.remove());
 
-    if (menus) await openMenus(context, page, screen, result, worst);
+    if (menus) await openAll(page, screen, result, worst);
   } catch (error) {
     result.error = explain(String(error?.message ?? error).split('\n')[0]);
   } finally {
@@ -102,37 +101,5 @@ async function homeBar(context, page, { width: W, height: H, tablet }) {
     await session?.detach().catch(() => {});
   }
 }
-
-/** Opens each menu and looks for what it breaks. Nothing is sent to the site while menus are being tapped. */
-async function openMenus(context, page, { width: W, height: H }, result, worstBefore) {
-  await page.route('**/*', (route) => (/^(GET|HEAD|OPTIONS)$/.test(route.request().method()) && !route.request().isNavigationRequest() ? route.fallback() : route.abort()));
-  const known = new Set(result.findings.map((f) => f.rule + f.detail));
-  const buttons = page.locator('button[aria-expanded=false]:visible, [role=button][aria-expanded=false]:visible, details:not([open]) > summary:visible, button:visible:not([aria-expanded]):is([aria-label*="menu" i], [class*="menu" i], [class*="hamburger" i], [id*="menu" i])');
-  const handles = (await buttons.elementHandles()).slice(0, MENUS);
-  let worst = worstBefore;
-  for (const handle of handles) {
-    try {
-      const name = await handle.evaluate((el) => (el.innerText || el.getAttribute('aria-label') || 'menu').trim().replace(/\s+/g, ' ').slice(0, 30));
-      await page.evaluate(inspect, { W, H, phase: 'before' });
-      await tap(handle);
-      await page.waitForTimeout(350);
-      const fresh = (await page.evaluate(inspect, { W, H, phase: 'menu' })).filter((f) => !known.has(f.rule + f.detail));
-      // The page was already too wide: a different width is not a new problem.
-      const extra = fresh.filter((f) => !(f.rule === 'sideways-scroll' && result.findings.some((g) => g.rule === f.rule)));
-      for (const finding of extra) { known.add(finding.rule + finding.detail); finding.menu = name; result.findings.push(finding); }
-      const top = sortFindings(extra)[0];
-      if (top && (!worst || RANK.indexOf(top.rule) < RANK.indexOf(worst.rule))) {
-        worst = top;
-        await page.evaluate(mark, { ref: top.ref, W, H, level: RULES[top.rule].level });
-        result.shot = await photograph(page, { type: 'jpeg', quality: 80 });
-        await page.evaluate(() => document.getElementById('__every-phone-mark')?.remove());
-      }
-      await tap(handle, 800).catch(() => page.keyboard.press('Escape'));
-      await page.waitForTimeout(150);
-    } catch { /* the button went away or is covered; the next one may still work */ }
-  }
-}
-
-const sortFindings = (list) => [...list].sort((a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule));
 
 export { DEVICES, pack, unpack, RULES, SCREENS, TABLETS, WIDTHS };

@@ -1,6 +1,6 @@
 // This function is sent to the page and runs there, so it must not use anything outside itself.
-// phase: "page" looks at everything; "before" notes what is showing just before a menu opens; "menu" looks only at
-// what the open menu brought; "width" looks only at what a change of width can break.
+// phase: "page" looks at everything; "before" notes what is showing just before a menu, tab or dialog opens; "menu" looks
+// only at what the open one brought; "width" looks only at what a change of width can break.
 export async function inspect({ W, H, phase }) {
   const found = [];
   const root = document.documentElement;
@@ -45,6 +45,7 @@ export async function inspect({ W, H, phase }) {
   const hidesX = /hidden|clip/.test(pageOverflow('overflowX'));
   const go = (y) => window.scrollTo({ top: y, left: 0, behavior: 'instant' });
   const startY = window.scrollY;
+  const small = new Set();
 
   if (phase === 'before') {
     // Adverts and other late content belong to the page, not to the menu that opens next.
@@ -92,6 +93,29 @@ export async function inspect({ W, H, phase }) {
       const cutter = up(el.parentElement, (p) => p !== document.body && /hidden|clip|auto|scroll/.test(style(p).overflowX));
       if (cutter && !cutter.querySelector('main,h1') && !cutter.matches('main')) continue;
       add('cut-off', el, `"${label(el)}"`);
+    }
+  }
+
+  // --- A dialog that is larger than the screen and hangs over its top or its left edge, where nothing can scroll to ---
+  if (phase === 'menu') {
+    for (const el of document.querySelectorAll(CONTROLS)) {
+      if (window.__everyPhoneSeen?.has(el) || !fixed(el) || el.closest('[aria-hidden=true],[inert]') || !(el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)) continue;
+      const scrolled = [];
+      for (let p = el.parentElement; p && p !== root; p = p.parentElement) if (p.scrollTop || p.scrollLeft) { scrolled.push([p, p.scrollTop, p.scrollLeft]); p.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
+      const r = el.getBoundingClientRect();
+      const above = r.bottom <= 4;
+      const left = !above && -r.left >= r.width * 0.4 && r.top < H;
+      // The box it belongs to must show, and must really reach that far: a "skip" link parked outside its box is hidden on purpose.
+      // The other slides of a slider are out of sight on purpose too.
+      const slider = above
+        ? up(el.parentElement, (p) => /hidden|clip/.test(style(p).overflowY) && p.getBoundingClientRect().top >= -1 && p.getBoundingClientRect().height < H * 0.6)
+        : !(el.closest('dialog,[role=dialog],[role=alertdialog],[aria-modal=true]')?.getBoundingClientRect().left < -4);
+      const box = r.width > 1 && r.height > 1 && (above || left) && !slider && up(el.parentElement, (p) => {
+        const b = p.getBoundingClientRect();
+        return b.top <= r.top + 1 && b.left <= r.left + 1 && b.right >= r.right - 1 && b.bottom > 60 && b.right > 60 && b.width > 100;
+      });
+      if (box) add(above ? 'unreachable' : 'cut-off', el, `"${label(el)}"${above ? ' is above the screen' : ' is past the left edge'}`);
+      for (const [p, top, x] of scrolled) p.scrollTo({ top, left: x, behavior: 'instant' });
     }
   }
 
@@ -153,6 +177,9 @@ export async function inspect({ W, H, phase }) {
       if (bar && !free) add('covered', el, `"${label(el)}" is under "${label(bar)}"`);
     }
     go(startY);
+    checkSizes();
+    checkFields();
+    for (const { node, el } of texts()) if (!window.__everyPhoneSeen?.has(el)) checkSmall(el, node.data.trim());
     checkNames();
     checkContrast();
     return found;
@@ -180,64 +207,71 @@ export async function inspect({ W, H, phase }) {
     go(startY);
   }
 
-  // --- Size of controls ---
-  const boxes = controls.map((el) => { const r = el.getBoundingClientRect(); return { el, l: r.left, r: r.right, t: r.top + window.scrollY, b: r.bottom + window.scrollY }; });
-  const crowded = (el) => {
-    const me = boxes.find((b) => b.el === el);
-    const x = (me.l + me.r) / 2;
-    const y = (me.t + me.b) / 2;
-    return boxes.some((b) => {
-      if (b.el === el || b.el.contains(el) || el.contains(b.el)) return false;
-      const flat = b.r - b.l < 24 || b.b - b.t < 24;
-      if (flat && Math.hypot((b.l + b.r) / 2 - x, (b.t + b.b) / 2 - y) < 24) return true;
-      return Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b)) < 12;
-    });
-  };
-  const SKIP = 'input[type=range],input[type=color],input[type=file]';
-  for (const el of controls) {
-    if (el.matches(SKIP)) continue;
-    let r = el.getBoundingClientRect();
-    if (r.width >= 44 && r.height >= 44) continue;
-    if (el.matches('a,[role=link]') && /^inline$/.test(style(el).display) && !el.querySelector('img,svg')) {
-      const around = words(el.parentElement?.innerText);
-      if (around.length > words(el.innerText).length + 3 || up(el, (p) => /^(P|SUP|SUB)$/.test(p.tagName))) continue; // a link inside a sentence
-    }
-    // Measure what a finger can hit, which may be larger than the box: labels, padding on ::after and so on.
-    if (r.bottom < 0 || r.top > H) { go(window.scrollY + r.top - H / 2); r = el.getBoundingClientRect(); }
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const mine = (x, y) => {
-      const hit = document.elementFromPoint(x, y);
-      return !!hit && (el.contains(hit) || [...(el.labels ?? [])].some((l) => l.contains(hit)));
-    };
-    const reach = (dx, dy) => { let n = 0; while (n < 22 && mine(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
-    let w = r.width;
-    let h = r.height;
-    if (mine(cx, cy)) {
-      w = Math.max(w, reach(-1, 0) + reach(1, 0) + 1);
-      h = Math.max(h, reach(0, -1) + reach(0, 1) + 1);
-    }
-    w = Math.round(w);
-    h = Math.round(h);
-    if (w >= 44 && h >= 44) continue;
-    // Like WCAG 2.5.8: a flat control (a line of text) is only an error when a neighbour is close enough to be hit instead.
-    const tiny = (w < 24 && h < 24) || ((w < 24 || h < 24) && crowded(el));
-    add(tiny ? 'tap-tiny' : 'tap-small', el, `"${label(el)}" is ${w} × ${h}`);
-  }
+  checkSizes();
   go(startY);
-
-  // --- Fields that make an iPhone zoom ---
-  const NO_KEYBOARD = 'input[type=checkbox],input[type=radio],input[type=range],input[type=color],input[type=file],input[type=submit],input[type=button],input[type=reset],input[type=image]';
-  for (const el of controls) {
-    if (!el.matches('input,select,textarea') || el.matches(NO_KEYBOARD)) continue;
-    const size = parseFloat(style(el).fontSize);
-    if (size < 16) add('input-zoom', el, `"${label(el)}" uses ${size}px text`);
-  }
-
+  checkFields();
   checkText();
   checkNames();
   checkContrast();
   return found;
+
+  // --- Size of controls ---
+  function checkSizes() {
+    const boxes = controls.map((el) => { const r = el.getBoundingClientRect(); return { el, l: r.left, r: r.right, t: r.top + window.scrollY, b: r.bottom + window.scrollY }; });
+    const crowded = (el) => {
+      const me = boxes.find((b) => b.el === el);
+      const x = (me.l + me.r) / 2;
+      const y = (me.t + me.b) / 2;
+      return boxes.some((b) => {
+        if (b.el === el || b.el.contains(el) || el.contains(b.el)) return false;
+        const flat = b.r - b.l < 24 || b.b - b.t < 24;
+        if (flat && Math.hypot((b.l + b.r) / 2 - x, (b.t + b.b) / 2 - y) < 24) return true;
+        return Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b)) < 12;
+      });
+    };
+    const SKIP = 'input[type=range],input[type=color],input[type=file]';
+    for (const el of controls) {
+      if (el.matches(SKIP)) continue;
+      let r = el.getBoundingClientRect();
+      if (r.width >= 44 && r.height >= 44) continue;
+      if (el.matches('a,[role=link]') && /^inline$/.test(style(el).display) && !el.querySelector('img,svg')) {
+        const around = words(el.parentElement?.innerText);
+        if (around.length > words(el.innerText).length + 3 || up(el, (p) => /^(P|SUP|SUB)$/.test(p.tagName))) continue; // a link inside a sentence
+      }
+      // Measure what a finger can hit, which may be larger than the box: labels, padding on ::after and so on.
+      if (phase !== 'menu' && (r.bottom < 0 || r.top > H)) { go(window.scrollY + r.top - H / 2); r = el.getBoundingClientRect(); }
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const mine = (x, y) => {
+        const hit = document.elementFromPoint(x, y);
+        return !!hit && (el.contains(hit) || [...(el.labels ?? [])].some((l) => l.contains(hit)));
+      };
+      const reach = (dx, dy) => { let n = 0; while (n < 22 && mine(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
+      let w = r.width;
+      let h = r.height;
+      if (phase === 'menu' && !mine(cx, cy)) continue; // scrolling to it could close what was opened
+      if (mine(cx, cy)) {
+        w = Math.max(w, reach(-1, 0) + reach(1, 0) + 1);
+        h = Math.max(h, reach(0, -1) + reach(0, 1) + 1);
+      }
+      w = Math.round(w);
+      h = Math.round(h);
+      if (w >= 44 && h >= 44) continue;
+      // Like WCAG 2.5.8: a flat control (a line of text) is only an error when a neighbour is close enough to be hit instead.
+      const tiny = (w < 24 && h < 24) || ((w < 24 || h < 24) && crowded(el));
+      add(tiny ? 'tap-tiny' : 'tap-small', el, `"${label(el)}" is ${w} × ${h}`);
+    }
+  }
+
+  // --- Fields that make an iPhone zoom ---
+  function checkFields() {
+    const NO_KEYBOARD = 'input[type=checkbox],input[type=radio],input[type=range],input[type=color],input[type=file],input[type=submit],input[type=button],input[type=reset],input[type=image]';
+    for (const el of controls) {
+      if (!el.matches('input,select,textarea') || el.matches(NO_KEYBOARD) || el.readOnly) continue;
+      const size = parseFloat(style(el).fontSize);
+      if (size < 16) add('input-zoom', el, `"${label(el)}" uses ${size}px text`);
+    }
+  }
 
   /** Every piece of text that shows, with the element it is in. */
   function* texts() {
@@ -402,17 +436,22 @@ export async function inspect({ W, H, phase }) {
     } finally { document.adoptedStyleSheets = sheets; if (phase !== 'menu') go(startY); }
   }
 
+  function checkSmall(el, text) {
+    const size = parseFloat(style(el).fontSize);
+    if (size >= 12 || text.length <= 3 || small.has(el)) return;
+    small.add(el);
+    add('small-text', el, `"${words(text)}" is ${Math.round(size * 10) / 10}px`);
+  }
+
   // --- Text: too small, or printed over other text ---
   function checkText() {
     const pieces = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const small = new Set();
     for (let node = walker.nextNode(); node && pieces.length < 1500; node = walker.nextNode()) {
       const text = node.data.trim();
       const el = node.parentElement;
       if (text.length < 3 || !el || el.closest('script,style,noscript,svg,sup,sub,select,textarea') || !visible(el)) continue;
-      const size = parseFloat(style(el).fontSize);
-      if (phase === 'page' && size < 12 && text.length > 3 && !small.has(el)) { small.add(el); add('small-text', el, `"${words(text)}" is ${Math.round(size * 10) / 10}px`); }
+      if (phase === 'page') checkSmall(el, text);
       if (up(el, (p) => /absolute|fixed|sticky/.test(style(p).position) || style(p).overflow !== 'visible' || style(p).transform !== 'none' || +style(p).opacity < 0.5)) continue;
       const range = document.createRange();
       range.selectNodeContents(node);

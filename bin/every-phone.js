@@ -25,7 +25,7 @@ const HELP = `every-phone: check a web page on ${SCREENS.length} phone screens
   --webkit           use WebKit, the engine of Safari, instead of Chrome, on the sizes of iPhones and iPads
   --install-webkit   download WebKit once (60 to 110 MB)
   --widths           also find every width from ${WIDTHS.from} to ${WIDTHS.to} px at which the page breaks
-  --no-menus         do not open menus
+  --no-menus         do not open menus, tabs and dialogs
   --save <file>      also save this check, to compare with later, for example before.json
   --before <file>    say what is fixed and what is new since a saved check, and show both in the picture;
                      an address works too, for example your live site

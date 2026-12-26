@@ -72,6 +72,12 @@ test('what an older version did not look for is not new', () => {
   assert.ok(looked.includes('low-contrast'));
   const result = compareRuns(unpack(JSON.stringify(old)), now);
   assert.deepEqual([rules(result.added), result.unseen, result.good], [['input-zoom'], ['low-contrast', 'no-name'], { before: 1, after: 0 }]);
+  // Before 0.9 nobody looked into dialogs and tabs.
+  const { opens, ...before09 } = JSON.parse(pack(check([screen(320)])));
+  const inside = check([screen(320, [finding('input-zoom', '"Name" uses 13px text', 'dialog > input', { menu: 'Write to us', kind: 'dialog' })])], { opens });
+  const earlier = compareRuns(unpack(JSON.stringify(before09)), inside);
+  assert.deepEqual([opens, earlier.added, earlier.unseen], [['menu', 'tab', 'dialog'], [], ['menus, tabs and dialogs']]);
+  assert.equal(compareRuns(unpack(pack(check([screen(320)]))), inside).added[0].kind, 'dialog');
   const same = compareRuns(unpack(pack(check([screen(320)]))), now);
   assert.deepEqual([rules(same.added).sort(), same.unseen], [['input-zoom', 'low-contrast'], []]);
 });

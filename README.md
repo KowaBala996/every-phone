@@ -25,8 +25,8 @@ You need Node 20 or later and Chrome or Edge. Everything runs on your computer: 
 | ✗ | The page scrolls sideways, and what causes it |
 | ✗ | A button is cut off at the edge and cannot be reached |
 | ✗ | A button stays covered by a cookie bar or another fixed bar |
-| ✗ | A menu is taller than the phone and does not scroll |
-| ✗ | The page breaks after a menu is opened |
+| ✗ | A menu or dialog is taller than the phone and does not scroll |
+| ✗ | The page breaks after a menu, tab or dialog is opened |
 | ✗ | Two texts are printed over each other |
 | ✗ | iPhones zoom in when a field is tapped |
 | ✗ | A button is too small, or small and too close to another |
@@ -190,7 +190,7 @@ The [skill](skills/every-phone/SKILL.md) teaches Claude Code to check a page, fi
 | `--widths` | Also find every width from 320 to 1280 px at which the page breaks |
 | `--webkit` | Use WebKit, the engine of Safari, on the sizes of iPhones and iPads |
 | `--install-webkit` | Download WebKit once |
-| `--no-menus` | Do not open menus |
+| `--no-menus` | Do not open menus, tabs and dialogs |
 | `--json` | Print the result as JSON |
 
 The exit code is 0 with no errors, 1 with errors, and 2 when the page could not be checked, so it can stop a build:
@@ -205,8 +205,9 @@ See also [In every pull request](#in-every-pull-request). It also accepts an HTM
 
 - Contrast is measured on plain colours only. Text on a photo, a gradient or a blur is left out, because it cannot be sure. These two checks are not a full accessibility test; [axe](https://github.com/dequelabs/axe-core) looks at much more.
 - It uses Chrome, or WebKit with `--webkit`. A real iPhone can still behave differently, so try important pages on one.
-- It opens up to four menus on each screen. It does not sign in, fill in forms or follow links.
-- While it opens menus it stops the page from sending anything but simple reads.
+- On each screen it opens up to four menus and dropdowns, three tabs and three dialogs. It only taps a button that says what it opens, with `aria-expanded`, `aria-haspopup`, `role="tab"`, `popovertarget`, `command="show-modal"` or Bootstrap's `data-bs-toggle`. Any other button could be "Delete", so it is left alone.
+- It does not sign in, fill in forms or follow links.
+- While it opens things it stops the page from sending anything but simple reads.
 - Content that changes by itself, such as adverts, can show up as fixed or new in a comparison.
 - It can be wrong. If it reports something that is fine, please open an issue with the address.
 
