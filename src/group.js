@@ -11,7 +11,7 @@ export function group(results) {
   for (const screen of results) {
     for (const finding of screen.findings) {
       const same = `${finding.rule}|${finding.selector}|${finding.menu ?? ''}|${sameNumbers(finding.detail)}`;
-      const entry = groups.get(same) ?? { rule: finding.rule, ...RULES[finding.rule], detail: finding.detail, selector: finding.selector, menu: finding.menu, screens: [] };
+      const entry = groups.get(same) ?? { rule: finding.rule, ...RULES[finding.rule], detail: finding.detail, selector: finding.selector, menu: finding.menu, ...(finding.kind && { kind: finding.kind }), screens: [] };
       if (!entry.screens.includes(sizeOf(screen))) entry.screens.push(sizeOf(screen));
       groups.set(same, entry);
     }

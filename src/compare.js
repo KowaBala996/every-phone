@@ -47,7 +47,9 @@ export function compareRuns(before, after) {
   const old = new Map(before.results.filter((s) => !s.error).map((s) => [sizeOf(s), s]));
   const pairs = after.results.filter((s) => !s.error && old.has(sizeOf(s))).map((s) => ({ before: old.get(sizeOf(s)), after: s }));
   if (!pairs.length) throw new Error('There is nothing to compare: no screen was checked both before and after.');
-  const menus = before.menus && after.menus;
+  // Before 0.9 only menus were opened, and less was looked at in them.
+  const older = before.menus && after.menus && before.opens?.length < after.opens?.length;
+  const menus = before.menus && after.menus && !older;
   // A saved check from an older version did not look for everything. What it could not see is not new.
   const unseen = before.rules ? Object.keys(RULES).filter((rule) => !before.rules.includes(rule)) : [];
   const seen = (s) => ({ ...s, findings: s.findings.filter((f) => (menus || !f.menu) && !unseen.includes(f.rule)) });
@@ -58,7 +60,7 @@ export function compareRuns(before, after) {
     pairs,
     good: { before: good('before'), after: good('after') },
     skipped: after.results.length - pairs.length,
-    unseen,
+    unseen: [...unseen, ...(older ? ['menus, tabs and dialogs'] : [])],
     widths: before.breaks && after.breaks ? compareWidths(before.breaks, after.breaks) : null,
     page: before.page,
     date: before.date,
