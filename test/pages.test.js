@@ -44,8 +44,8 @@ const EXPECTED = {
 describe('planted problems', { concurrency: 3 }, () => {
   for (const [name, expected] of Object.entries(EXPECTED)) {
     test(name, async () => {
-      const { problems, screens } = await check(pathToFileURL(fileURLToPath(new URL(`./pages/${name}.html`, import.meta.url))).href);
-      assert.deepEqual(screens.filter((s) => s.error), []);
+      const { problems, screens, unopened } = await check(pathToFileURL(fileURLToPath(new URL(`./pages/${name}.html`, import.meta.url))).href);
+      assert.deepEqual([screens.filter((s) => s.error), unopened], [[], undefined]);
       assert.deepEqual([...new Set(problems.map((p) => p.rule))].sort(), Object.keys(expected).sort(), JSON.stringify(problems, null, 1));
       for (const [rule, sizes] of Object.entries(expected)) {
         const got = [...new Set(problems.filter((p) => p.rule === rule).flatMap((p) => p.screens))].sort();

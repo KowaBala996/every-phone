@@ -11,8 +11,8 @@ const HEIGHT = 900;
  * It makes one window wider and wider, looks closer where something changes, and then loads the page again
  * inside every range it found, so that a page caught in the middle of a change is not reported.
  */
-export async function findWidths(browser, url, { from = WIDTHS.from, to = WIDTHS.to, timeout = 30000 } = {}) {
-  const phones = await Promise.all(Array.from({ length: PAGES }, () => openPhone(browser, url, { width: from, height: HEIGHT, tablet: false }, timeout)));
+export async function findWidths(browser, url, { from = WIDTHS.from, to = WIDTHS.to, timeout = 30000, session } = {}) {
+  const phones = await Promise.all(Array.from({ length: PAGES }, () => openPhone(browser, url, { width: from, height: HEIGHT, tablet: false }, timeout, session)));
   const seen = new Map(); // width -> Map(key -> finding)
   const probe = async (page, width) => {
     if (seen.has(width)) return;
@@ -47,7 +47,7 @@ export async function findWidths(browser, url, { from = WIDTHS.from, to = WIDTHS
     const ranges = toRanges(seen);
     const real = await Promise.all(phones.map(async (_, i) => {
       const kept = [];
-      for (let n = i; n < ranges.length; n += PAGES) if (await happensOnLoad(browser, url, ranges[n], timeout)) kept.push(ranges[n]);
+      for (let n = i; n < ranges.length; n += PAGES) if (await happensOnLoad(browser, url, ranges[n], timeout, session)) kept.push(ranges[n]);
       return kept;
     }));
     return real.flat().sort((a, b) => a.from - b.from || a.to - b.to);
@@ -77,9 +77,9 @@ export function toRanges(seen) {
   return ranges;
 }
 
-async function happensOnLoad(browser, url, range, timeout) {
+async function happensOnLoad(browser, url, range, timeout, session) {
   const width = Math.floor((range.from + range.to) / 2);
-  const { context, page } = await openPhone(browser, url, { width, height: HEIGHT }, timeout);
+  const { context, page } = await openPhone(browser, url, { width, height: HEIGHT }, timeout, session);
   try {
     const found = await page.evaluate(inspect, { W: width, H: HEIGHT, phase: 'width' });
     return found.some((f) => keyOf(f) === keyOf(range));

@@ -122,6 +122,6 @@ test('a saved check comes back the same, and a harmful file is refused', () => {
   const data = JSON.parse(pack(original));
   assert.throws(() => unpack(JSON.stringify({ ...data, screens: [{ ...data.screens[0], width: '1px;"><script>' }] })), /not a file saved/);
   assert.deepEqual(unpack(JSON.stringify({ ...data, screens: [{ ...data.screens[0], findings: [finding('constructor'), finding('from-the-future')] }] })).results[0].findings, []);
-  assert.throws(() => unpack(JSON.stringify({ ...data, everyPhone: 2 })), /newer every-phone/);
+  assert.throws(() => unpack(JSON.stringify({ ...data, everyPhone: 3 })), /newer every-phone/);
   for (const text of ['', 'null', '[]', '{"everyPhone":1}']) assert.throws(() => unpack(text), /not a file saved/);
 });

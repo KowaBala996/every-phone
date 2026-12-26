@@ -17,7 +17,8 @@ else {
     const more = result.data.problems.filter((q) => q.rule === p.rule).length - 1;
     console.log(notice('error', `${p.title}: ${p.detail}${more ? ` and ${more} more` : ''}. Fix: ${p.fix}`));
   }
-  for (const s of result.data.screens.filter((s) => s.error)) console.log(notice('error', `${s.name} could not be checked: ${s.error}`));
+  for (const s of (result.data.screens ?? []).filter((s) => s.error)) console.log(notice('error', `${s.name} could not be checked: ${s.error}`));
+  for (const p of (result.data.pages ?? []).filter((p) => p.error)) console.log(notice('error', `${p.name} could not be checked: ${p.error}`));
   if (result.data.widths?.length) console.log(notice('error', `The page breaks at some widths, for example ${result.data.widths[0].from} px`));
   const errors = result.data.problems.filter((p) => p.level === 'error').length;
   console.log(`${count(errors, 'error')}, ${count(result.data.problems.length - errors, 'warning')}. The summary of this run has the details${EVERY_PHONE_PICTURE ? ', and the picture is here: ' : '.'}${EVERY_PHONE_PICTURE ?? ''}`);

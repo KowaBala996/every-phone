@@ -4,14 +4,14 @@ import path from 'node:path';
 import { chromium, webkit } from 'playwright-core';
 
 /** Starts the Chrome or Edge that is already on the computer, and downloads nothing. "webkit" is the engine of Safari, which has to be installed once. */
-export async function openBrowser(engine = 'chrome') {
+export async function openBrowser(engine = 'chrome', { headless = true } = {}) {
   if (engine === 'webkit') return openWebkit();
   const tries = process.env.CHROME_PATH
     ? [{ executablePath: process.env.CHROME_PATH }]
     : [{ channel: 'chrome' }, { channel: 'msedge' }, {}];
   let last;
   for (const options of tries) {
-    try { return await chromium.launch({ headless: true, ...options }); } catch (error) { last = error; }
+    try { return await chromium.launch({ headless, ...options }); } catch (error) { last = error; }
   }
   throw new Error(`Chrome or Edge could not be started. Install one, or set CHROME_PATH to it.\n${String(last?.message).split('\n')[0]}`);
 }
