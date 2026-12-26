@@ -1,7 +1,7 @@
 import { ENGINES, openBrowser } from './browser.js';
 import { compareRuns } from './compare.js';
 import { drawComparison } from './comparison.js';
-import { group } from './group.js';
+import { group, groupUnopened } from './group.js';
 import { inspect, inspectHomeBar, mark } from './inspect.js';
 import { drawPicture } from './picture.js';
 import { drawReport } from './report.js';
@@ -40,7 +40,8 @@ export async function check(url, { screens = SCREENS, menus = true, widths = fal
     const comparison = before && compareRuns(before, run);
     const drawn = picture ? await draw(browser, (artist) => (comparison ? drawComparison(artist, { url, comparison, engine: ENGINES[used] }) : drawPicture(artist, { url, results, problems, breaks, engine: ENGINES[used] }))) : null;
     const landed = sameEnd(results);
-    return { url, engine: used, ...(landed && { landed }), screens: results.map(({ shot, landed: _, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison, engine: ENGINES[used] }) }) };
+    const unopened = groupUnopened(results);
+    return { url, engine: used, ...(landed && { landed }), ...(unopened.length && { unopened }), screens: results.map(({ shot, landed: _, unopened: __, ...rest }) => rest), problems, ...(widths && { widths: breaks }), ...(comparison && { comparison }), picture: drawn, run, ...(report && { report: drawReport({ url, results, problems, breaks, comparison, unopened, engine: ENGINES[used] }) }) };
   } finally {
     if (!shared) await browser.close();
   }

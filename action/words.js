@@ -1,7 +1,7 @@
 // The result as text for GitHub. The words of the checked page go into it, so they are always shown as code:
 // that way they cannot become a link, a picture, a mention or a part of the layout.
 import { cssFor } from '../src/group.js';
-import { count, onPages, sayPage } from '../src/say.js';
+import { count, onPages, sayPage, sayUnopened } from '../src/say.js';
 import { title } from '../src/text.js';
 
 export { count };
@@ -21,7 +21,7 @@ export const markOf = (name) => `<!-- every-phone: ${name.replace(/[^\p{L}\p{N}.
 export function words({ name, url, code: exit, data, message }, { picture, report, commit } = {}) {
   const lines = [markOf(name)];
   if (!data) return [...lines, '### ✗ every-phone could not check the page', '', code(message)].join('\n');
-  const { problems, screens = [], widths, comparison, pages } = data;
+  const { problems, screens = [], widths, comparison, pages, unopened = [] } = data;
   const [errors, warnings] = ['error', 'warning'].map((level) => problems.filter((p) => p.level === level));
   const failed = pages ? pages.flatMap((p) => (p.error ? [] : p.screens.filter((s) => s.error).map((s) => ({ ...s, name: `${code(p.name)} on ${s.name}` })))) : screens.filter((s) => s.error);
   const bad = new Set([...errors.flatMap((p) => p.screens), ...failed.map((s) => `${s.width}x${s.height}`)]);
@@ -36,6 +36,7 @@ export function words({ name, url, code: exit, data, message }, { picture, repor
   const total = pages ? Math.max(...pages.map((p) => p.screens.length)) : screens.length;
   lines.push(...rules(errors, total, pages?.length));
   if (widths?.length) lines.push('**Widths at which the page breaks**', ...widths.slice(0, 10).map((w) => `- ${w.from === w.to ? w.from : `${w.from} to ${w.to}`} px ${w.page ? `on ${code(w.page)} ` : ''}${code(w.selector ?? '')}`), '');
+  if (unopened.length) lines.push('**Not checked**', ...unopened.slice(0, 10).map((u) => `- ${sayUnopened(u, total, pages?.length, code, code)}`), '');
   if (failed.length) lines.push('**Screens that could not be checked**', ...failed.slice(0, 10).map((s) => `- ${s.name} (${s.width}x${s.height}): ${code(s.error)}`), '');
   if (warnings.length) lines.push(`<details><summary>${count(warnings.length, 'warning')}</summary>`, '', ...rules(warnings, total, pages?.length), '</details>', '');
   const end = `<sub>Checked${commit ? ` at ${String(commit).replace(/[^0-9a-f]/g, '').slice(0, 7)}` : ''} with [every-phone](https://github.com/KowaBala996/every-phone)</sub>`;

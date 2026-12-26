@@ -7,6 +7,11 @@ export function onPages(names, total, most = 4, on = 'on') {
   return `${on} ${names.slice(0, most).join(', ')}${names.length > most ? ` and ${count(names.length - most, 'more page')}` : ''}`;
 }
 
+/** A menu that did not open was not checked, and that must not look like "no problems". */
+export function sayUnopened({ kind, name, screens, pages }, total, all, quote = (name) => `"${name}"`, page = (name) => name) {
+  return `${name === kind ? `A ${kind}` : `The ${kind} ${quote(name)}`} did not open (${pages ? `${onPages(pages.map(page), all)}, ` : ''}on ${screens.length === total ? 'every screen' : screens.join(', ')}), so what is in it was not checked`;
+}
+
 /** What was found on one page, in a few words. */
 export function sayPage({ error, problems, landed, widths }) {
   if (error) return `could not be checked: ${error}`;

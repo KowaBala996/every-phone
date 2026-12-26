@@ -54,6 +54,19 @@ export function group(results) {
   return [...groups.values()].sort((a, b) => byRank(a, b) || b.screens.length - a.screens.length);
 }
 
+/** What could not be opened, and on which screens: [{ kind, name, screens }]. */
+export function groupUnopened(results) {
+  const all = new Map();
+  for (const screen of results) {
+    for (const { kind, name } of screen.unopened ?? []) {
+      const entry = all.get(kind + name) ?? { kind, name, screens: [] };
+      if (!entry.screens.includes(sizeOf(screen))) entry.screens.push(sizeOf(screen));
+      all.set(kind + name, entry);
+    }
+  }
+  return [...all.values()];
+}
+
 /** "error", "warning" or "ok": the colour of a screen. */
 export function stateOf(screen) {
   if (screen.error || screen.findings.some((f) => RULES[f.rule].level === 'error')) return 'error';

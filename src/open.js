@@ -60,9 +60,11 @@ export async function openAll(page, { width: W, height: H }, result, worstBefore
   const known = new Set(result.findings.map((f) => f.rule + f.detail));
   const list = await page.evaluate(openers, KINDS);
   let worst = worstBefore;
+  result.unopened = [];
   for (const [i, { kind, name }] of list.entries()) {
+    let handle;
     try {
-      const handle = (await page.evaluateHandle((n) => window.__everyPhoneOpeners[n], i)).asElement();
+      handle = (await page.evaluateHandle((n) => window.__everyPhoneOpeners[n], i)).asElement();
       // Going to the button can bring something itself, such as "Back to top". That does not belong to what opens.
       await handle.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
       await page.waitForTimeout(100);
@@ -82,9 +84,12 @@ export async function openAll(page, { width: W, height: H }, result, worstBefore
       }
       await addCode(page, { width: W, height: H }, extra, { phase: 'menu' });
       if (kind === 'menu') await tap(handle, 800).catch(() => page.keyboard.press('Escape'));
-      if (kind === 'dialog' && !await closeDialog(page)) break;
+      if (kind === 'dialog' && !await closeDialog(page)) { result.unopened.push(...list.slice(i + 1)); break; } // it stands in front of the others
       await page.waitForTimeout(150);
-    } catch { /* the button went away or is covered; the next one may still work */ }
+    } catch {
+      // The next one may still work. A button that went away is no loss, but one that shows and does not open is something nobody looked at.
+      if (await handle?.isVisible().catch(() => false)) result.unopened.push({ kind, name });
+    }
   }
 }
 

@@ -13,7 +13,7 @@ import { check, pack, RULES, WIDTHS } from '../src/index.js';
 import { logIn, readSession, writeSession } from '../src/login.js';
 import { checkPages, nameOf, pathOf, summarize, toPages } from '../src/pages.js';
 import { packPages, unpackPages } from '../src/saved.js';
-import { count, onPages, sayPage } from '../src/say.js';
+import { count, onPages, sayPage, sayUnopened } from '../src/say.js';
 import { chooseScreens, DEVICES, GROUPS, SCREENS, screensOf, TABLETS } from '../src/screens.js';
 import { watchFolder } from '../src/watch.js';
 
@@ -164,7 +164,7 @@ async function checkMany(given, screens, on) {
     if (pages.every((p) => p.error)) throw new Error(`The pages could not be checked: ${pages[0].error}`);
     const all = await summarize(browser, given[0], pages, { picture: !options['no-picture'], report: !!options.report, engine });
     const data = {
-      url: given[0], engine, problems: all.problems, ...(all.widths && { widths: all.widths }),
+      url: given[0], engine, problems: all.problems, ...(all.unopened.length && { unopened: all.unopened }), ...(all.widths && { widths: all.widths }),
       pages: pages.map(({ url, name, landed, error, problems, screens: list, widths }) => ({ url, name, ...(landed && { landed }), ...(error && { error }), problems, screens: list.map(({ findings, ...s }) => ({ ...s, findings: findings.length })), ...(widths && { widths }) })),
       ...(found && { found: { like: found.like, broken: found.broken, more: found.more } }),
     };
@@ -230,7 +230,7 @@ async function keepChecking(url, screens) {
 }
 
 function print(data, failed, total) {
-  const { problems, widths, picture, report, comparison, saved, pages, landed } = data;
+  const { problems, widths, picture, report, comparison, saved, pages, landed, unopened = [] } = data;
   if (landed) console.log(`The site opened ${landed.url} instead.${landed.asks ? ` That page asks for a password. ${options.login || options.session ? 'The login may have ended.' : 'Use --login to log in first.'}` : ''}\n`);
   if (pages?.some((p) => p.landed?.asks)) console.log(`Some pages ask for a password. ${options.login || options.session ? 'The login may have ended.' : 'Use --login to log in first.'}\n`);
   // One block per rule: a page with 60 small links should not print 60 blocks.
@@ -248,6 +248,8 @@ function print(data, failed, total) {
     for (const w of widths) console.log(`    ${w.page ? `${w.page}  ` : ''}${w.from === w.to ? `${w.from} px` : `${w.from} to ${w.to} px`}  ${RULES[w.rule].title}${w.selector ? `  ${w.selector}` : ''}`);
     console.log('');
   } else if (widths) console.log(`✓ Nothing breaks at any width from ${WIDTHS.from} to ${WIDTHS.to} px\n`);
+  for (const u of unopened.slice(0, 5)) console.log(`? ${sayUnopened(u, total, pages?.length)}`);
+  if (unopened.length > 5) console.log(`? and ${unopened.length - 5} more did not open (use --json to see all)`);
   for (const s of failed) console.log(`? ${s.name} (${s.width}x${s.height}) could not be checked: ${s.error}`);
   if (comparison) printComparison(comparison);
   console.log(summary(data));

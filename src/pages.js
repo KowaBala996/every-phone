@@ -58,6 +58,20 @@ export function mergeProblems(lists) {
   return [...all.values()].sort((a, b) => byRank(a, b) || b.pages.length - a.pages.length || b.screens.length - a.screens.length);
 }
 
+/** The menu in the header that does not open is one line, not one for each page. */
+function mergeUnopened(pages) {
+  const all = new Map();
+  for (const p of pages) {
+    for (const { kind, name, screens } of p.unopened ?? []) {
+      const entry = all.get(kind + name) ?? { kind, name, screens: [], pages: [] };
+      entry.screens = [...new Set([...entry.screens, ...screens])];
+      entry.pages.push(p.name);
+      all.set(kind + name, entry);
+    }
+  }
+  return [...all.values()];
+}
+
 /** What changed on all pages together. Only pages that were checked both times count. */
 export function mergeComparisons(pages) {
   const both = pages.filter((p) => p.comparison);
@@ -77,11 +91,12 @@ export function mergeComparisons(pages) {
 /** Everything about many pages together: the problems, what changed, one picture and one report. */
 export async function summarize(browser, url, pages, { picture = true, report = false, engine = 'chrome' } = {}) {
   const problems = mergeProblems(pages);
+  const unopened = mergeUnopened(pages);
   const comparison = mergeComparisons(pages);
   const widths = pages.some((p) => p.widths) ? pages.flatMap((p) => (p.widths ?? []).map((w) => ({ page: p.name, ...w }))) : null;
   return {
-    problems, comparison, widths,
+    problems, comparison, widths, unopened,
     picture: picture ? await draw(browser, (artist) => drawPages(artist, { url, pages, problems, engine: ENGINES[engine] })) : null,
-    report: report ? drawReport({ url, results: pages.flatMap((p) => p.run?.results ?? []), problems, breaks: widths, comparison, engine: ENGINES[engine], pages }) : null,
+    report: report ? drawReport({ url, results: pages.flatMap((p) => p.run?.results ?? []), problems, breaks: widths, comparison, unopened, engine: ENGINES[engine], pages }) : null,
   };
 }

@@ -264,6 +264,7 @@ See also [In every pull request](#in-every-pull-request). It also accepts an HTM
 - On each screen it opens up to four menus and dropdowns, three tabs and three dialogs. It only taps a button that says what it opens, with `aria-expanded`, `aria-haspopup`, `role="tab"`, `popovertarget`, `command="show-modal"` or Bootstrap's `data-bs-toggle`. Any other button could be "Delete", so it is left alone.
 - It does not fill in forms, so a page that comes after one, such as "Thank you for your order", has to be named. It follows links only with `--all-pages`.
 - `--all-pages` looks at links, not at buttons that a script turns into links.
+- When a menu, tab or dialog does not open, for example because something lies over its button, it says so: what is in it was not checked.
 - While it opens things it stops the page from sending anything but simple reads.
 - Content that changes by itself, such as adverts, can show up as fixed or new in a comparison.
 - It can be wrong. If it reports something that is fine, please open an issue with the address.

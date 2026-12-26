@@ -1,6 +1,6 @@
 import { spread, verdict } from './comparison.js';
 import { cssFor, stateOf } from './group.js';
-import { onPages, sayPage } from './say.js';
+import { onPages, sayPage, sayUnopened } from './say.js';
 import { RULES } from './rules.js';
 import { esc, title } from './text.js';
 
@@ -17,7 +17,7 @@ export function telling(results, most = 4) {
  * One HTML file with everything in it: no script, nothing loaded from elsewhere, readable on a phone.
  * With `pages` (what checkPages() returns) the problems are those of all pages together.
  */
-export function drawReport({ url, results, problems, breaks, comparison, engine = 'Chrome', pages = null }) {
+export function drawReport({ url, results, problems, breaks, comparison, engine = 'Chrome', pages = null, unopened = [] }) {
   const errors = problems.filter((p) => p.level === 'error').length;
   const warnings = problems.length - errors;
   const good = results.filter((s) => !s.error && !s.findings.some((f) => RULES[f.rule].level === 'error')).length;
@@ -64,6 +64,7 @@ footer{margin-top:40px;color:var(--soft);font-size:14px}
 </style></head><body><main>
 <h1>${esc(title(url))}</h1><p class="sum">${pages ? `<b>${pages.filter((p) => !p.error && !p.problems.some((q) => q.level === 'error')).length} of ${pages.length}</b> pages` : `<b>${good} of ${results.length}</b> screens`} without errors · ${errors} ${errors === 1 ? 'error' : 'errors'} · ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}</p>
 ${changes}<h2>${comparison ? 'Problems now' : 'Problems'}</h2>${blocks || '<p>No problems found.</p>'}
+${unopened.length ? `<h2>Not checked</h2><ul class="widths">${unopened.map((u) => `<li>${esc(sayUnopened(u, total, pages?.length))}.</li>`).join('')}</ul>` : ''}
 ${widths}
 ${pages ? `<h2>Pages</h2>${pages.map(pagePart).join('')}` : `<h2>Screens</h2><div class="screens">${comparison ? comparison.pairs.map(both).join('') + results.filter((s) => !comparison.pairs.some((p) => p.after.width === s.width && p.after.height === s.height)).map(screen).join('') : results.map(screen).join('')}</div>`}
 <footer>Checked with every-phone in ${engine}. A box marks the main problem on each screen. A real iPhone can still behave differently.</footer>
